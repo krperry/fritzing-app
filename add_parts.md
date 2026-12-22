@@ -126,10 +126,22 @@ Go to each hole and press C. You should hear these, in any order:
 - **A11:** LED1 anode and R1 Pin 1
 - **A10:** J1 pin1, LED1 cathode and VCC1 -
 
-If one is different, press L and check what each pin is connected to. To
+Two more keys help you check:
+
+- **T:** opens the Circuit Report. It lists any problems first, then each part
+  and what is joined to what. Read it with the arrow keys, and press Escape to
+  close it.
+- **S:** goes to the next step of building the circuit, and **Shift+S** goes
+  back. The grid moves to the hole for each step.
+
+If something is different, press L and check what each pin is connected to. To
 remove a wire, go to either end and press Delete.
 
 Press Ctrl+S to save your sketch.
+
+To save the steps as a text file, press Enter at any hole and choose Build
+Instructions. Type a description if you want one, then press Enter to save.
+It is also in the File menu, under Export.
 
 ## Part 4: build the real one
 
@@ -201,6 +213,8 @@ Take the batteries out before you move anything.
 - **R:** pick it up and turn it.
 - **Enter:** a menu of everything you can do at this hole.
 - **I:** full details of this hole.
+- **E:** change the values of the part here, such as the resistor's ohms. Type
+  the value and press Enter. Ctrl+Shift+B takes you back to the grid.
 - **Alt+arrow keys:** jump from part to part.
 
 If you hear a warning when you put a part down, press Enter again to put it

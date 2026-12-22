@@ -27,6 +27,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimer>
 #include <QWidget>
 
+#include <functional>
+
 #include "heldpart.h"
 
 class BreadboardGridModel;
@@ -69,6 +71,9 @@ Q_SIGNALS:
 	void bendLegsRequested();
 	void besideRequested();
 	void wireRequested();
+	void reportRequested();
+	void stepRequested(int direction);
+	void editRequested();
 	void colorRequested();
 	void confirmRequested();
 	void cancelRequested();
@@ -101,9 +106,17 @@ public:
 	void focusGrid();
 	QWidget * gridWidget() const;
 	QWidget * partsWidget() const;
+	void setSketchName(const std::function<QString()> & name) { m_sketchName = name; }
 
 public Q_SLOTS:
 	void refresh();
+	void showReport();
+	void showInstructions();
+
+Q_SIGNALS:
+	// the part is selected, so the Inspector shows it
+	// The fields are the names of its main values.
+	void editPartRequested(const QString & partName, const QStringList & fields);
 
 protected:
 	void showEvent(QShowEvent * event) override;
@@ -115,7 +128,10 @@ protected:
 	void showMessage(const QString & message);
 	void showHole(const QModelIndex & index);
 	void activatePart(QTreeWidgetItem * item);
-	QList<ItemBase *> breadboards() const;
+	QString sketchTitle() const;
+	void showText(class CircuitTextDialog & dialog);
+	void goToStep(int direction);
+	void editPart();
 
 	// Holding a part changes nothing in the sketch until it is put down.
 	struct Landing { HeldPin pin; ConnectorItem * hole = nullptr; };
@@ -171,6 +187,9 @@ protected:
 	QHash<QString, ConnectorItem *> m_legHoles;
 	bool m_keysExplained = false;
 	QString m_warned;					// the warning that Enter would override
+
+	std::function<QString()> m_sketchName;
+	int m_step = -1;					// of the build instructions
 
 	QPointer<ConnectorItem> m_wireStart;
 	bool m_wireKeysExplained = false;

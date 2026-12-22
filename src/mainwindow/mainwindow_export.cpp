@@ -33,6 +33,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include "mainwindow.h"
+#include "accessibility/breadboardgridpanel.h"
 #include "debugdialog.h"
 #include "waitpushundostack.h"
 #include "processeventblocker.h"
@@ -1088,6 +1089,12 @@ void MainWindow::createExportActions() {
 	m_exportIpcAct->setData(ipcActionType);
 	m_exportIpcAct->setStatusTip(tr("Save a netlist in IPC-D-356A format"));
 	connect(m_exportIpcAct, SIGNAL(triggered()), this, SLOT(doExport()));
+
+	m_exportBuildInstructionsAct = new QAction(tr("Build Instructions as &Text..."), this);
+	m_exportBuildInstructionsAct->setStatusTip(tr("Save numbered steps for building the breadboard circuit by hand"));
+	connect(m_exportBuildInstructionsAct, &QAction::triggered, this, [this]() {
+		if (m_breadboardGridPanel != nullptr) m_breadboardGridPanel->showInstructions();
+	});
 
 	m_exportNetlistAct = new QAction(tr("XML Netlist..."), this);
 	m_exportNetlistAct->setData(netlistActionType);

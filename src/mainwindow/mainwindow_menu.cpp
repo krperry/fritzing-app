@@ -1504,6 +1504,7 @@ void MainWindow::createFileMenu() {
 	m_exportMenu->addAction(m_exportBomAct);
 	m_exportMenu->addAction(m_exportBomCsvAct);
 	m_exportMenu->addAction(m_exportBomPdfAct);
+	if (m_breadboardGridPanel != nullptr) m_exportMenu->addAction(m_exportBuildInstructionsAct);
 	m_exportMenu->addAction(m_exportIpcAct);
 	m_exportMenu->addAction(m_exportNetlistAct);
 	m_exportMenu->addAction(m_exportSpiceNetlistAct);

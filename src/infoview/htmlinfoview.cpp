@@ -731,6 +731,8 @@ void HtmlInfoView::setContent()
 	QWidget * focusWidget = QApplication::focusWidget();
 	bool hadFocus = isAncestorOf(focusWidget);
 	QPointer<QWidget> previouslyFocused = hadFocus ? focusWidget : nullptr;
+	// the field may be replaced by a new one for the same property
+	const QString fieldName = hadFocus ? focusWidget->accessibleName() : QString();
 
 	if (m_pendingItemBase == nullptr) {
 		setNullContent();
@@ -759,13 +761,13 @@ void HtmlInfoView::setContent()
 
 	// See note at the top of this method.
 	if (hadFocus) {
-		restoreFocusAfterRefresh(previouslyFocused);
+		restoreFocusAfterRefresh(previouslyFocused, fieldName);
 	}
 	//DebugDialog::debug(QString("end   updating %1").arg(QTime::currentTime().toString("HH:mm:ss.zzz")));
 
 }
 
-void HtmlInfoView::restoreFocusAfterRefresh(QWidget * previouslyFocused)
+void HtmlInfoView::restoreFocusAfterRefresh(QWidget * previouslyFocused, const QString & fieldName)
 {
 	QWidget * focusWidget = QApplication::focusWidget();
 	if ((focusWidget != nullptr) && (focusWidget == previouslyFocused)) {
@@ -778,10 +780,19 @@ void HtmlInfoView::restoreFocusAfterRefresh(QWidget * previouslyFocused)
 	// itself, which at least keeps shortcuts like undo/redo working.
 	if ((previouslyFocused != nullptr) && previouslyFocused->isVisible() && isAncestorOf(previouslyFocused)) {
 		previouslyFocused->setFocus(Qt::OtherFocusReason);
+		return;
 	}
-	else {
-		setFocus(Qt::OtherFocusReason);
-	}
+	setFocus(Qt::OtherFocusReason);
+	if (fieldName.isEmpty()) return;
+	// a new field is only shown a moment later
+	QTimer::singleShot(0, this, [this, fieldName]() {
+		if (QApplication::focusWidget() != this) return;
+		Q_FOREACH (QWidget * field, findChildren<QWidget *>()) {
+			if (field->accessibleName() != fieldName || !field->isVisible() || !field->isEnabled() || field->focusPolicy() == Qt::NoFocus) continue;
+			field->setFocus(Qt::OtherFocusReason);
+			return;
+		}
+	});
 }
 
 bool HtmlInfoView::eventFilter(QObject * target, QEvent * event)

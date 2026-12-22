@@ -334,6 +334,7 @@ protected Q_SLOTS:
 	void colorWiresByLength();
 	void showBreadboardView();
 	void showBreadboardGrid();
+	void focusPartValue(const QString & partName, const QStringList & mainFields);
 	void focusNextArea();
 	void focusPreviousArea();
 	void showSchematicView();
@@ -817,6 +818,7 @@ protected:
 	QAction *m_exportBomPdfAct = nullptr;
 	QAction *m_exportIpcAct = nullptr;
 	QAction *m_exportNetlistAct = nullptr;
+	QAction *m_exportBuildInstructionsAct = nullptr;
 	QAction *m_exportSpiceNetlistAct = nullptr;
 	QAction *m_exportSvgAct = nullptr;
 

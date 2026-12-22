@@ -26,6 +26,10 @@ the documentation can be updated. Add to it whenever something changes.
   keyboard is. It appears when Tab, F6 or the arrow keys are used to move
   around, and goes away at the next mouse click. Moving a part in the
   picture with the arrow keys does not make it appear.
+- **File menu, Export** has a new entry, Build Instructions as Text. It saves
+  numbered steps for building the breadboard circuit by hand.
+- **Inspector:** after you type a value and press Enter, the keyboard stays on
+  that field. Before, some fields lost it.
 - **Highlight in the picture:** while the grid is open, a black and white
   box marks the current hole.
 
@@ -52,6 +56,11 @@ The grid can now change the sketch. These keys only work inside it:
   the two ends are already joined.
 - **K:** choose the color of the wire being drawn, or of a wire at this hole.
   As with the mouse, new wires use the last color chosen.
+- **T:** open the Circuit Report, which lists problems, parts, joined pins and
+  wires as text that can be saved.
+- **S and Shift+S:** next and previous step for building the circuit by hand.
+- **E:** select the part at this hole and go to its main value in the
+  Inspector. It also works in the Parts and pins list.
 - **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.
 
 On boards drawn with colored lines beside the power rails, the grid says "Red"

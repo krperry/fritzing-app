@@ -84,6 +84,11 @@ public:
 	bool isUsed(const QModelIndex & index) const;
 	QList<ItemBase *> partsAt(const QModelIndex & index) const;
 
+	// Everything joined to this on the real board. Unlike collectEqualPotential,
+	// it does not go through symbols that are only in the schematic.
+	static QList<ConnectorItem *> joinedTo(ConnectorItem * connector);
+	// what the other end of a wire is plugged into
+	static QList<ConnectorItem *> farEnds(ConnectorItem * wireEnd);
 	static QString partName(ItemBase * part);
 	static QString pinName(ConnectorItem * pin);
 	QString connectorName(ConnectorItem * connector) const;
@@ -92,7 +97,6 @@ public:
 
 protected:
 	QList<ConnectorItem *> strip(ConnectorItem * hole) const;
-	static QList<ConnectorItem *> farEnds(ConnectorItem * wireEnd);
 
 	QPointer<ItemBase> m_breadboard;
 	BreadboardLayout m_layout;

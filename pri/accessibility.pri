@@ -18,6 +18,8 @@ src/accessibility/announce.h \
 src/accessibility/breadboardgridmodel.h \
 src/accessibility/breadboardgridpanel.h \
 src/accessibility/breadboardlayout.h \
+src/accessibility/circuittext.h \
+src/accessibility/circuittextdialog.h \
 src/accessibility/controlnames.h \
 src/accessibility/focusoutline.h \
 src/accessibility/heldpart.h \
@@ -28,6 +30,8 @@ src/accessibility/announce.cpp \
 src/accessibility/breadboardgridmodel.cpp \
 src/accessibility/breadboardgridpanel.cpp \
 src/accessibility/breadboardlayout.cpp \
+src/accessibility/circuittext.cpp \
+src/accessibility/circuittextdialog.cpp \
 src/accessibility/controlnames.cpp \
 src/accessibility/focusoutline.cpp \
 src/accessibility/partchooserdialog.cpp \

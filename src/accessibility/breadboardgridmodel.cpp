@@ -182,6 +182,27 @@ QString BreadboardGridModel::connectorName(ConnectorItem * connector) const
 	return tr("%1 %2", "part label, pin name").arg(partName(connector->attachedTo()), pinName(connector));
 }
 
+QList<ConnectorItem *> BreadboardGridModel::joinedTo(ConnectorItem * connector)
+{
+	QList<ConnectorItem *> result { connector };
+	QSet<ConnectorItem *> found { connector };
+	auto add = [&](ConnectorItem * other) {
+		if (other == nullptr || other->attachedTo() == nullptr || found.contains(other)) return;
+		ItemBase * item = other->attachedTo();
+		if (!item->isEverVisible() || item->getRatsnest() || item->itemType() == ModelPart::Symbol) return;
+		found.insert(other);
+		result.append(other);
+	};
+	for (int i = 0; i < result.count(); i++) {
+		ConnectorItem * item = result.at(i);
+		for (const QPointer<ConnectorItem> & other : item->connectedToItems()) add(other);
+		QList<ConnectorItem *> inside;
+		item->attachedTo()->busConnectorItems(item, inside);
+		Q_FOREACH (ConnectorItem * other, inside) add(other);
+	}
+	return result;
+}
+
 QList<ConnectorItem *> BreadboardGridModel::farEnds(ConnectorItem * wireEnd)
 {
 	// a wire with bends is several wires joined end to end
@@ -322,8 +343,7 @@ QString BreadboardGridModel::connections(const QModelIndex & index) const
 	ConnectorItem * hole = connectorAt(index);
 	if (hole == nullptr) return details(index);
 
-	QList<ConnectorItem *> items { hole };
-	ConnectorItem::collectEqualPotential(items, false, ViewGeometry::RatsnestFlag);
+	const QList<ConnectorItem *> items = joinedTo(hole);
 
 	QStringList pins;
 	Q_FOREACH (ConnectorItem * item, items) {

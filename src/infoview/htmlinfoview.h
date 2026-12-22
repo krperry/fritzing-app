@@ -128,7 +128,7 @@ protected:
 	// selection-count heading below the icons.
 	void showGroupTitle(const QString & summary, const QString & countText);
 	void displayProps(ModelPart * modelPart, ItemBase * itemBase, bool swappingEnabled);
-	void restoreFocusAfterRefresh(QWidget * previouslyFocused);
+	void restoreFocusAfterRefresh(QWidget * previouslyFocused, const QString & fieldName = QString());
 	bool eventFilter(QObject * target, QEvent * event) override;
 	void clearPropThingPlugin(PropThing * propThing);
 	void clearPropThingPlugin(PropThing * propThing, QWidget * plugin);

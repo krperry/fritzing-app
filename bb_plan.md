@@ -34,7 +34,11 @@ built too, but nothing has been tested on a Mac or Linux yet.
 
 Placing, moving, rotating and deleting parts is built and passes its checks,
 and has had a first try with a screen reader. Wiring is built and passes its
-checks, and is waiting to be tried. The steps are in `add_wires.md`.
+checks, and has built a first circuit. The steps are in `add_wires.md`.
+
+Checking the circuit is built and passes its checks, and is waiting to be
+tried: the Circuit Report, saved build instructions, stepping through them,
+and changing values.
 
 ## Keep Fritzing the same for sighted mouse users
 
@@ -125,6 +129,8 @@ Finding out more:
 - I: full details of this hole
 - C: everything connected to this hole, through strips and wires
 - L: list of all parts and their pins
+- T: Circuit Report
+- S and Shift+S: next and previous step of the build instructions
 
 Building:
 
@@ -137,6 +143,7 @@ Building:
 - B: while holding a part with bendable legs, choose a hole for each leg
 - O: while holding a new part, put it beside the breadboard
 - Enter: confirm, or open the menu of actions for this hole
+- E: change the values of this part in the Inspector
 - Delete: remove the part or wire here, after saying what it is
 - Escape: cancel, and say that nothing changed
 - Ctrl+Z: undo, and say what was undone
@@ -297,13 +304,46 @@ Done when: you can build the battery, resistor and LED circuit alone.
 Done when: you can find and fix a deliberate mistake in a sketch, and someone
 who has not seen the sketch can build the real circuit from the saved text.
 
-### Stage 5: finish for other users
+### Stage 5: hear the simulator
+
+Fritzing has a simulator, but it only shows its results in the picture. This
+stage makes it usable without sight.
+
+First, with the normal simulator, which works out one steady state:
+
+- Start and stop from the grid, and hear what each part does, such as "LED1
+  is on, 4 milliamps"
+- Hear what changed after you edit the circuit or press a button
+- Optional tones when an LED turns on or off
+- Read a multimeter as text
+- Read the voltage at any hole or pin, and the current through a part where
+  the simulator works it out
+- Press switches and turn potentiometers from the keyboard
+- Faults in words: a short circuit, a part with too much current, a circuit
+  the simulator cannot solve, and parts it leaves out
+- Simulation data for the Piezo Speaker, so it can say when a buzzer would
+  sound
+
+Then, for circuits that change over time:
+
+- Pause, resume, and move one step at a time
+- A table of results over time that a screen reader can move through
+- Oscilloscope waveforms as sound, with the numbers as text
+
+The second part depends on Fritzing's own time-based simulation. That is a
+beta feature, turned off in normal copies of Fritzing, so its reliability has
+to be checked first. Pause and single step do not exist yet for anyone.
+
+Done when: you can run the button, LED and buzzer circuit, press the button
+from the keyboard, and hear what happens, and find a fault by ear.
+
+### Stage 6: finish for other users
 
 - Settings for how much is spoken
 - A help page listing the keys, and a short text tutorial
 - Testing by several blind users with different screen readers
 
-### Stage 6: optional AI helper
+### Stage 7: optional AI helper
 
 This comes last because it uses the commands built in the earlier stages. It
 is off until you turn it on, and everything works without it.

@@ -25,6 +25,9 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QShowEvent>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QComboBox>
+#include <QDockWidget>
+#include <QLineEdit>
 #include <QTimer>
 
 #include "mainwindow.h"
@@ -56,6 +59,7 @@ static constexpr int PartsBinMinHeight = 100;
 static constexpr int UndoHistoryDefaultHeight = 70;
 static constexpr int BreadboardGridMinHeight = 200;
 static constexpr int BreadboardGridDefaultHeight = 320;
+static constexpr int InspectorDelay = 100;
 static constexpr int UndoHistoryMinHeight = UndoHistoryDefaultHeight;
 const int MainWindow::DockMinWidth = 130;
 const int MainWindow::DockMinHeight = 30;
@@ -331,6 +335,11 @@ void MainWindow::initDock() {
 
 	m_breadboardGridPanel = new BreadboardGridPanel(m_breadboardGraphicsView, m_undoStack, this);
 	m_breadboardGridPanel->hide();
+	m_breadboardGridPanel->setSketchName([this]() { return fileName(); });
+	connect(m_breadboardGridPanel, &BreadboardGridPanel::editPartRequested, this, [this](const QString & partName, const QStringList & fields) {
+		// the Inspector shows the selected part a moment later
+		QTimer::singleShot(InspectorDelay, this, [this, partName, fields]() { focusPartValue(partName, fields); });
+	});
 
 	//DebugDialog::debug("after creating bins");
 	if (m_fileProgressDialog != nullptr) {
@@ -357,6 +366,44 @@ void MainWindow::showBreadboardGrid() {
 	m_breadboardGridDock->raise();
 	if (m_breadboardGridDock->isFloating()) m_breadboardGridDock->activateWindow();
 	m_breadboardGridPanel->focusGrid();
+}
+
+void MainWindow::focusPartValue(const QString & partName, const QStringList & mainFields) {
+	if (m_infoView == nullptr) return;
+	for (QWidget * parent = m_infoView; parent != nullptr; parent = parent->parentWidget()) {
+		if (auto * dock = qobject_cast<QDockWidget *>(parent)) {
+			dock->show();
+			dock->raise();
+			break;
+		}
+	}
+
+	// its main value, or one that can be typed, or else the first choice
+	QWidget * field = nullptr;
+	bool fieldIsTyped = false;
+	Q_FOREACH (QWidget * child, m_infoView->findChildren<QWidget *>()) {
+		if (!child->isVisible() || !child->isEnabled() || !child->objectName().startsWith("infoView")) continue;
+		auto * box = qobject_cast<QComboBox *>(child);
+		auto * edit = qobject_cast<QLineEdit *>(child);
+		const bool typed = (box != nullptr && box->isEditable()) || (edit != nullptr && !edit->isReadOnly() && edit->objectName() == "infoViewLineEdit");
+		if (box == nullptr && !typed) continue;
+		if (mainFields.contains(child->accessibleName(), Qt::CaseInsensitive)) {
+			field = child;
+			break;
+		}
+		if (field == nullptr || (typed && !fieldIsTyped)) {
+			field = child;
+			fieldIsTyped = typed;
+		}
+	}
+	if (field == nullptr) {
+		Accessibility::announce(QApplication::focusWidget(), tr("%1 has no values to change").arg(partName));
+		return;
+	}
+	field->window()->activateWindow();
+	field->setFocus(Qt::ShortcutFocusReason);
+	Accessibility::announce(field, tr("Inspector, %1. Press %2 to go back to the grid.")
+		.arg(partName, m_showBreadboardGridAct->shortcut().toString(QKeySequence::NativeText)));
 }
 
 void MainWindow::focusNextArea() {
