@@ -39,9 +39,8 @@ checks, and has built a first circuit. The steps are in `add_wires.md`.
 Checking the circuit is built: the Circuit Report, saved build instructions,
 stepping through them, and changing values.
 
-The first part of hearing the simulator is built and passes its checks, and is
-waiting to be tried. The part for circuits that change over time is not
-started.
+Hearing the simulator is built and passes its checks, and is waiting to be
+tried with a screen reader. That includes circuits that change over time.
 
 ## Keep Fritzing the same for sighted mouse users
 
@@ -151,6 +150,11 @@ Building:
 - Q: what every part is doing while it runs
 - V: voltage at this hole, and the current through the part in it
 - U: press or release a button or switch, or turn a potentiometer
+- Shift+X: run the simulator over time, or stop it
+- Space: pause and play a run over time
+- Period and comma: one step forward and back, with a beep for each lit LED
+- J and Shift+J: next and previous time something goes on or off
+- H: readings over time, as a summary, a table and sound
 - Delete: remove the part or wire here, after saying what it is
 - Escape: cancel, and say that nothing changed
 - Ctrl+Z: undo, and say what was undone
@@ -321,7 +325,7 @@ First, with the normal simulator, which works out one steady state:
 - Start and stop from the grid, and hear what each part does, such as "LED1
   is on, 4 milliamps"
 - Hear what changed after you edit the circuit or press a button
-- Optional tones when an LED turns on or off
+- Optional tones when an LED turns on or off, with a pitch for each LED
 - Read a multimeter as text
 - Read the voltage at any hole or pin, and the current through a part where
   the simulator works it out
@@ -335,13 +339,33 @@ First, with the normal simulator, which works out one steady state:
 
 Then, for circuits that change over time:
 
-- Pause, resume, and move one step at a time
-- A table of results over time that a screen reader can move through
+- Pause, resume, and move one step at a time, or to the next time something
+  switches
+- A summary in words when the run ends, such as "LED1 blinks once every 1.257
+  seconds"
+- A table of results over time that a screen reader can move through and save
+  for a spreadsheet
 - Oscilloscope waveforms as sound, with the numbers as text
 
-The second part depends on Fritzing's own time-based simulation. That is a
-beta feature, turned off in normal copies of Fritzing, so its reliability has
-to be checked first. Pause and single step do not exist yet for anyone.
+This uses Fritzing's own time-based simulation, a beta feature that is turned
+off in normal copies. The grid can start it with Shift+X. The beta entry in
+the Simulate button's menu has not changed.
+
+What was checked first, with the example circuits that come with Fritzing:
+
+- **Reliable:** a run that is left alone. A 30 millisecond pulse and a 60
+  times a second sine wave were exact. A 555 timer repeated every 0.95
+  seconds, where the textbook formula gives 1.0. A two-transistor flasher was
+  steady at 1.257 seconds.
+- **Not reliable:** changing the circuit during a run. The beta tries to go on
+  from the middle, which puts pulses at the wrong time, and stops a 555
+  circuit with an error. So a run started from the grid begins again from the
+  start after any change. This means you cannot press a button halfway through
+  a run and hear what follows.
+
+A run lasts 10 seconds of circuit time, or the width of the oscilloscope's
+screen if there is one. Things that happen much faster than the steps need an
+oscilloscope with a shorter time per division.
 
 Done when: you can run the button, LED and buzzer circuit, press the button
 from the keyboard, and hear what happens, and find a fault by ear.

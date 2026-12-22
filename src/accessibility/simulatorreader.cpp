@@ -27,12 +27,15 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "simulation/simulator.h"
 #include "sketch/sketchwidget.h"
 
+#include <QCollator>
 #include <QLocale>
 
+#include <algorithm>
 #include <cmath>
 
 static constexpr double Lit = 0.00005;			// amps; less than this gives no light worth mentioning
 static constexpr double Dim = 0.001;
+static constexpr size_t StepsToFullLight = 20;	// a small part of a second when it plays
 static constexpr double Backwards = -0.5;		// volts
 static constexpr double BuzzerVolts = 1.5;		// the least that common small buzzers need
 
@@ -86,13 +89,61 @@ bool SimulatorReader::voltageAt(ConnectorItem * connector, double & volts) const
 	return false;
 }
 
-bool SimulatorReader::voltageAcross(ItemBase * part, double & volts) const
+bool SimulatorReader::isBuzzer(ItemBase * part)
+{
+	return part->family().contains("piezo", Qt::CaseInsensitive) || part->title().contains("buzzer", Qt::CaseInsensitive);
+}
+
+bool SimulatorReader::isLed(ItemBase * part)
+{
+	return part->family().contains("led", Qt::CaseInsensitive) && !part->family().contains("oled", Qt::CaseInsensitive);
+}
+
+QList<long> SimulatorReader::allLights() const
+{
+	QList<ItemBase *> leds;
+	if (m_sketch != nullptr) Q_FOREACH (ItemBase * part, CircuitText::parts(m_sketch)) if (isLed(part)) leds << part;
+	QCollator order;
+	order.setNumericMode(true);
+	std::stable_sort(leds.begin(), leds.end(), [&order](ItemBase * a, ItemBase * b) {
+		return order.compare(BreadboardGridModel::partName(a), BreadboardGridModel::partName(b)) < 0;
+	});
+	QList<long> result;
+	for (ItemBase * led : leds) result << led->id();
+	return result;
+}
+
+double SimulatorReader::lightCurrent(long id, bool goingOn) const
+{
+	if (!isRunning()) return 0;
+	const double now = m_simulator->resultOf(id).current;
+	double result = std::isnan(now) ? 0 : now;
+	if (!goingOn || !m_simulator->isTimed()) return result;
+	for (const QPointer<ItemBase> & part : m_simulator->simulatedParts()) {
+		if (part.isNull() || part->id() != id) continue;
+		const std::vector<double> values = m_simulator->currentVector(part);
+		const size_t first = m_simulator->currentStep(), last = std::min(values.size(), first + StepsToFullLight);
+		for (size_t i = first; i < last; i++) result = std::max(result, values[i]);
+		break;
+	}
+	return result;
+}
+
+bool SimulatorReader::plusAndMinus(ItemBase * part, ConnectorItem * & plus, ConnectorItem * & minus)
 {
 	const QList<ConnectorItem *> pins = BreadboardGridModel::pinsInOrder(part);
 	if (pins.count() != 2) return false;
-	ConnectorItem * plus = pins.at(1), * minus = pins.at(0);
+	plus = pins.at(1);
+	minus = pins.at(0);
 	const QString first = minus->connectorSharedName().toLower();
 	if (first == "+" || first == "anode") std::swap(plus, minus);
+	return true;
+}
+
+bool SimulatorReader::voltageAcross(ItemBase * part, double & volts) const
+{
+	ConnectorItem * plus = nullptr, * minus = nullptr;
+	if (!plusAndMinus(part, plus, minus)) return false;
 	double high = 0, low = 0;
 	if (!voltageAt(plus, high) || !voltageAt(minus, low)) return false;
 	volts = high - low;
@@ -124,7 +175,7 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 	}
 
 	double across = 0;
-	if (family.contains("piezo") || part->title().contains("buzzer", Qt::CaseInsensitive)) {
+	if (isBuzzer(part)) {
 		// Fritzing cannot simulate this, but the voltage across it is known
 		// when it is beside parts that it can.
 		if (!voltageAcross(part, across)) return state;
@@ -139,15 +190,17 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 	const bool hasCurrent = !std::isnan(result.current);
 	const QString current = hasCurrent ? amps(result.current) : QString();
 
-	if (family.contains("led") && !family.contains("oled")) {
+	if (isLed(part)) {
 		if (!hasCurrent) return state;
 		state.isLight = true;
+		state.isDim = result.current < Dim;
 		if (result.overloaded) {
+			state.isLit = true;
 			set(tr("Warning: %1 has too much current and would burn out").arg(name), current);
 			return state;
 		}
 		state.isLit = result.current > Lit;
-		if (state.isLit) set(result.current < Dim ? tr("%1 is on, but very dim").arg(name) : tr("%1 is on").arg(name), current);
+		if (state.isLit) set(state.isDim ? tr("%1 is on, but very dim").arg(name) : tr("%1 is on").arg(name), current);
 		else if (voltageAcross(part, across) && across < Backwards) set(tr("%1 is off, because it is the wrong way round").arg(name));
 		else set(tr("%1 is off").arg(name));
 		return state;
@@ -190,9 +243,9 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 	return state;
 }
 
-QStringList SimulatorReader::changes(Light & light)
+QStringList SimulatorReader::changes(Lights & lights)
 {
-	light = NoChange;
+	lights = Lights();
 	QStringList warnings, result;
 	if (m_sketch == nullptr || m_simulator == nullptr) return result;
 	QHash<long, State> states;
@@ -200,9 +253,12 @@ QStringList SimulatorReader::changes(Light & light)
 		const State state = stateOf(part);
 		const State before = m_states.value(part->id());
 		states.insert(part->id(), state);
-		if (state.isLight && state.isLit != before.isLit && light != WentOn) light = state.isLit ? WentOn : WentOff;
+		const auto shines = [this](const State & s) { return s.isLit && !(s.isDim && m_simulator->isTimed()); };
+		if (shines(state)) lights.lit << part->id();
+		if (shines(state) != shines(before)) (shines(state) ? lights.wentOn : lights.wentOff) << part->id();
+		else if (shines(state) && state.text != before.text) lights.brightnessChanged << part->id();
 		// over time the numbers never stop changing
-		const bool same = m_simulator->isTransientSimulation() ? state.kind == before.kind : state.text == before.text;
+		const bool same = m_simulator->isTimed() ? state.kind == before.kind : state.text == before.text;
 		if (same) continue;
 		if (state.isSwitch) result.prepend(state.text);		// the cause before the effects
 		else if (!state.text.isEmpty()) (state.text.startsWith(tr("Warning")) ? warnings : result) << state.text;
@@ -212,7 +268,7 @@ QStringList SimulatorReader::changes(Light & light)
 	return warnings + result;
 }
 
-QString SimulatorReader::summary() const
+QString SimulatorReader::summary(const QStringList & more) const
 {
 	if (m_sketch == nullptr || !isRunning()) return tr("The simulator is not running. Press X to start it.");
 	QStringList warnings, result, leftOut;
@@ -221,7 +277,7 @@ QString SimulatorReader::summary() const
 		if (!state.text.isEmpty()) (state.text.startsWith(tr("Warning")) ? warnings : result) << state.text;
 		else if (!m_simulator->resultOf(part->id()).simulated) leftOut << BreadboardGridModel::partName(part);
 	}
-	result = warnings + result;
+	result = warnings + result + more;
 	if (result.isEmpty()) result << tr("No part here lights up, turns or shows a reading. Press V at a hole to hear its voltage");
 	if (!leftOut.isEmpty()) result << tr("Not simulated: %1").arg(leftOut.join(", "));
 	return result.join(". ") + ".";

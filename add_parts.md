@@ -147,10 +147,10 @@ It is also in the File menu, under Export.
 
 1. In the grid, press **X** to run the simulator. You hear: "Simulator
    running. J1 is silent. LED1 is off. S1 is released."
-2. Press **U** to press the button. You hear a high tone, then: "S1 is
+2. Press **U** to press the button. You hear a beep, then: "S1 is
    pressed. J1 would buzz, 3 volts. LED1 is on, 4.09 milliamps."
-3. Press **U** again to let go. You hear a low tone, and the LED and buzzer
-   are off again.
+3. Press **U** again to let go. You hear a short, soft beep, and the LED
+   and buzzer are off again.
 4. Press **V** at any hole to hear its voltage, and the current through the
    part there.
 5. Press **Q** to hear everything again.
@@ -160,8 +160,35 @@ To hear a fault, run the simulator and join the two rails with a wire, from Y6
 to Z6. It warns that the battery is overloaded. Press Ctrl+Z to undo it. Never
 do this with a real battery.
 
-If you do not want the tones, press Enter at any hole and turn off "Tones when
-LEDs turn on and off".
+If you do not want the tones, press Enter at any hole and turn off "Tones for
+LEDs and for steps in time".
+
+### A circuit that changes over time
+
+Your button circuit stays the same until you press the button. To hear one
+that changes by itself, try the flasher that comes with Fritzing. It blinks
+two LEDs in turn.
+
+1. Press **Ctrl+O** and open `flipflop_led_flashing_circuit.fzz`. It is in
+   `sketches\core\Simulator\EN\trans`, inside the Fritzing folder.
+2. In the grid, press **Shift+X**. It plays 10 seconds. You hear a beep each
+   time an LED turns on. Each LED has its own pitch: LED1 is low and LED2 is
+   higher. A brighter LED beeps louder.
+3. Wait for the end. You hear a summary, such as "LED1 blinks once every 1.257
+   seconds, and is on 52 percent of the time".
+4. Press **H** for the readings. The summary comes first. Press Tab for the
+   table, and use the arrow keys in it.
+5. Press Tab until you reach **Play**, and press Space. A higher pitch is a
+   higher value. Choose what to hear, and how slowly, just before it.
+6. Press Escape to go back to the grid.
+7. Press **Shift+J** and **J** to go back and forth between the times when
+   something turns on or off.
+8. Press **period** and **comma** to move one small step in time. You hear
+   the voltage of each oscilloscope channel, and the same beep as in the run
+   for the LED that is lit. If both are lit, you hear both beeps. Press **Q**
+   to hear everything at that moment.
+9. Press **Space** to play on, and Space again to pause.
+10. Press **X** to stop.
 
 ## Part 5: build the real one
 

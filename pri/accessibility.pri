@@ -25,6 +25,8 @@ src/accessibility/focusoutline.h \
 src/accessibility/heldpart.h \
 src/accessibility/partchooserdialog.h \
 src/accessibility/simulatorreader.h \
+src/accessibility/timedreadings.h \
+src/accessibility/timedreadingsdialog.h \
 src/accessibility/tone.h
 
 SOURCES += \
@@ -39,6 +41,8 @@ src/accessibility/focusoutline.cpp \
 src/accessibility/partchooserdialog.cpp \
 src/accessibility/simulatorreader.cpp \
 src/accessibility/sketchwidget_keyboard.cpp \
+src/accessibility/timedreadings.cpp \
+src/accessibility/timedreadingsdialog.cpp \
 src/accessibility/tone.cpp
 
 win32: LIBS += -luser32 -lwinmm

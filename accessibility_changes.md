@@ -67,9 +67,33 @@ The grid can now change the sketch. These keys only work inside it:
   also works in the Parts and pins list.
 - **U:** press or release a button or switch, or turn a potentiometer. It is
   the same as changing "switch status" or "knob status" in the Inspector.
-- **While the simulator runs** and the grid is open, changes are spoken, and a
-  short tone plays when an LED turns on (high) or off (low). The tones can be
-  turned off in the grid's Enter menu. With the grid closed there is no sound.
+- **Shift+X:** run the simulator over time, or stop it. The picture plays the
+  run, as it does in Fritzing's beta Transient Mode. That mode's own menu
+  entry has not changed.
+- **Space:** pause a run over time, or play on. At the end, it plays again.
+- **Period and comma:** one step forward and back in time. This also pauses.
+  Each oscilloscope channel is spoken, and each LED that is lit beeps. An LED
+  that has just turned on beeps alone.
+- **In a sketch without LEDs,** period and comma beep for the oscilloscope
+  channels instead, in the order they are spoken. Channel 1 beeps once,
+  channel 2 twice, and so on. A higher pitch is a higher voltage, from the
+  lowest to the highest that channel has in the run.
+- **J and Shift+J:** next and previous time something goes on or off, or high
+  or low.
+- **H:** open Readings Over Time: a summary, a table that can be saved as a
+  spreadsheet file, and any signal as sound. A higher pitch is a higher value.
+- **While the simulator runs** and the grid is open, changes are spoken, and
+  an LED beeps when it turns on. Each LED has its own pitch, in the order of
+  their names, and each is 1.8 times the one before. With more than five LEDs
+  the pitches are closer together. More current makes the beep louder, up to
+  20 milliamps. Turning a potentiometer beeps the LEDs that it changes. When
+  an LED turns off, its beep is short and soft; in a run over time there is no
+  beep for that. The beeps can be turned off in the grid's Enter menu. With
+  the grid closed there is no sound.
+- **When a run over time ends,** a summary is spoken. The Enter menu can also
+  play the first signal as sound then; this is off to begin with.
+- **If the circuit changes during a run started with Shift+X,** the run begins
+  again from the start.
 - **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.
 
 On boards drawn with colored lines beside the power rails, the grid says "Red"

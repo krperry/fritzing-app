@@ -117,6 +117,51 @@ bool Simulator::isTransientSimulation() {
 }
 
 /**
+ * Like startSimulation, but always shows how the circuit changes over time,
+ * whatever mode the menu is set to. If the circuit is modified, the run
+ * starts again from the beginning, because ngspice often cannot continue
+ * from the middle: the voltages inside parts such as a 555 are lost.
+ */
+void Simulator::startTimedSimulation() {
+	m_timedRun = true;
+	startSimulation();
+}
+
+unsigned long Simulator::lastStep() const {
+	if (m_simulator == nullptr || m_simulator->isBGThreadRunning()) return m_simNumberOfSteps;
+	const auto points = m_interactionStep + static_cast<unsigned long>(m_simulator->getVecInfo("time").size());
+	return std::min(m_simNumberOfSteps, points > 0 ? points - 1 : 0);
+}
+
+bool Simulator::isWholeRunReady() const {
+	return m_isTimed && m_simulating && m_interactionStep == 0 && !m_simulator->isBGThreadRunning();
+}
+
+qint64 Simulator::animationElapsed() const {
+	return m_animationOffset + m_elapsedSimTotalTimer.elapsed();
+}
+
+void Simulator::setPaused(bool paused) {
+	if (!m_isTimed || !m_simulating || paused == !m_showResultsTimer->isActive()) return;
+	if (paused) {
+		m_showResultsTimer->stop();
+		return;
+	}
+	m_animationOffset = qint64(m_currSimStep * m_showResultsTimerInterval);
+	m_elapsedSimTotalTimer.start();
+	m_showResultsTimer->start();
+}
+
+void Simulator::showStep(unsigned long step) {
+	if (!m_isTimed || !m_simulating) return;
+	m_showResultsTimer->stop();
+	const auto points = m_interactionStep + static_cast<unsigned long>(m_simulator->getVecInfo("time").size());
+	if (points == 0) return;
+	m_currSimStep = std::max(m_interactionStep, std::min(step, points - 1));
+	renderCurrentStep();
+}
+
+/**
  * Enables or disables the simulator. If it is disabled, removes the simulation effects: the grey out of
  * the parts that are not simulated and the messages previously added.
  * @param[in] enable boolean to indicate if the simulator needs to be enabled or disabled.
@@ -154,6 +199,10 @@ void Simulator::startSimulation()
  */
 void Simulator::stopSimulation() {
 	m_showResultsTimer->stop();
+	// ngspice takes no other commands while it works in the background
+	if (m_isTimed && m_simulator != nullptr && m_simulator->isBGThreadRunning()) m_simulator->command("bg_halt");
+	m_timedRun = false;
+	m_isTimed = false;
 	m_simulating = false;
 	m_previousVoltages.clear();
 	m_interactionStep = 0;
@@ -243,7 +292,7 @@ void Simulator::simulate() {
 		}
 	}
 
-	if (m_simEndTime <= 0 && m_transientSimulationEnabled) {
+	if (m_simEndTime <= 0 && (m_transientSimulationEnabled || m_timedRun)) {
 		m_simStartTime = 0;
 		m_simEndTime = 10;
 	}
@@ -261,7 +310,12 @@ void Simulator::simulate() {
 	DebugDialog::stream() << "timeStepModeStr: " << timeStepModeStr.toStdString() << ", numStepsStr: "
 						  << numStepsStr.toStdString() << ", timeStepStr: " << timeStepStr.toStdString()
 						  << ", animationTimeStr: " << animationTimeStr.toStdString();
-	bool doTransientSimulation = m_transientSimulationEnabled && m_mainWindow->isTransientSimulationEnabled();
+	bool doTransientSimulation = m_timedRun || (m_transientSimulationEnabled && m_mainWindow->isTransientSimulationEnabled());
+	if (m_timedRun && m_isTimed) {
+		m_showResultsTimer->stop();
+		if (m_simulator->isBGThreadRunning()) m_simulator->command("bg_halt");
+	}
+	m_isTimed = doTransientSimulation;
 	if (doTransientSimulation) {
 		if (timeStepModeStr.contains("true", Qt::CaseInsensitive)) {
 			m_simStepTime = TextUtils::convertFromPowerPrefixU(timeStepStr, "s");
@@ -288,7 +342,7 @@ void Simulator::simulate() {
 		double startTimePartialSim = m_simStartTime;
 		double endTimePartialSim = m_simEndTime;
 		if(m_showResultsTimer->isActive()) {
-			m_interactionStep = (unsigned long) (m_elapsedSimTotalTimer.elapsed()/ m_showResultsTimerInterval) + 1;
+			m_interactionStep = (unsigned long) (animationElapsed()/ m_showResultsTimerInterval) + 1;
 			if (m_interactionStep > m_simNumberOfSteps)
 				return;
 
@@ -372,8 +426,10 @@ void Simulator::simulate() {
 	DebugDialog::stream() << "Running m_simulator->command(bg_run):";
 	m_simulator->resetIsBGThreadRunning();
 	m_elapsedAnimationTimer.start();
-	if(!m_showResultsTimer->isActive())
+	if(!m_showResultsTimer->isActive()) {
+		m_animationOffset = 0;
 		m_elapsedSimTotalTimer.start();
+	}
 	m_simulator->command("bg_run");
 	DebugDialog::stream() << "-----------------------------------";
 	DebugDialog::stream() << "Generating a hash table to find the net of specific connectors:";
@@ -465,7 +521,9 @@ void Simulator::simulate() {
 
 
 	//The spice simulation has finished, iterate over each part being simulated and update it (if it is necessary).
+	m_currSimStep = m_interactionStep;
 	updateParts(m_itemBases, 0);
+	if (doTransientSimulation && m_interactionStep == 0) emit timedRunStarted();
 	emit resultsShown();
 
 	//If this a transitory simulation, set the timer for the animation
@@ -529,47 +587,38 @@ void Simulator::showSimulationResults() {
 		//Animation time is set to 0. Show simulation result asap
 		m_currSimStep = m_simNumberOfSteps;
 	} else {
-		m_currSimStep = (unsigned int) (m_elapsedSimTotalTimer.elapsed()/ m_showResultsTimerInterval);
+		m_currSimStep = (unsigned int) (animationElapsed()/ m_showResultsTimerInterval);
 	}
 
 	if ( m_currSimStep > m_interactionStep + timeInfo.size() - 1)
 		m_currSimStep = m_interactionStep + timeInfo.size() - 1;
-	unsigned long localTimeStep = m_currSimStep - m_interactionStep;
 
-	if (m_currSimStep == m_previousRenderedStep )
+	if (m_currSimStep == m_previousRenderedStep && m_currSimStep < lastStep())
 		return;
-	m_previousRenderedStep = m_currSimStep;
 
 	DebugDialog::stream() << "showSimulationResults. Time: " <<  m_elapsedSimTotalTimer.elapsed() <<
 		", m_currSimStep: " << m_currSimStep << " simStepsAvailable " << timeInfo.size() << "/" << (m_simNumberOfSteps + 1);
 
-	QElapsedTimer elapsedTimer;
-	elapsedTimer.start();
+	renderCurrentStep();
 
-	//Render current simulation step
+	if (m_currSimStep >= lastStep()) {
+		m_showResultsTimer->stop();
+		m_simulator->command("bg_halt");
+		DebugDialog::stream() << "SIM END. Total time: " << m_elapsedSimTotalTimer.elapsed() << " ms): ";
+		DebugDialog::stream() << "Current Plot: " << m_simulator->getCurrPlot();
+		emit timedRunFinished();
+	}
+}
+
+void Simulator::renderCurrentStep() {
+	m_previousRenderedStep = m_currSimStep;
 	removeSimItems();
-	updateParts(m_itemBases, localTimeStep);
+	updateParts(m_itemBases, m_currSimStep - m_interactionStep);
 	double simTime = m_simStartTime + m_currSimStep * m_simStepTime;
 	QString simMessage = QString::number(simTime, 'f', 3) + " s";
 	m_breadboardGraphicsView->setSimulatorMessage(simMessage);
 	m_schematicGraphicsView->setSimulatorMessage(simMessage);
 	emit resultsShown();
-
-	if (m_currSimStep >= m_simNumberOfSteps) {
-		m_showResultsTimer->stop();
-		m_simulator->command("bg_halt");
-		DebugDialog::stream() << "SIM END. Total time: " << m_elapsedSimTotalTimer.elapsed() << " ms): ";
-		DebugDialog::stream() << "Current Plot: " << m_simulator->getCurrPlot();
-		// DebugDialog::stream() << "All Plots: ";
-		// auto plots = m_simulator->getAllPlots();
-		// for (QString plot: plots)
-		// 	DebugDialog::stream() << plot;
-		// DebugDialog::stream() << "All Vecs: ";
-		// auto vecs = m_simulator->getAllVecs(m_simulator->getCurrPlot().toStdString());
-		// for (QString vec: vecs)
-		// 	DebugDialog::stream() << vec;
-	}
-
 }
 
 /**
@@ -1015,6 +1064,11 @@ double Simulator::getPower(unsigned long timeStep, ItemBase* part, QString subpa
  * @returns the current that a part is consuming/producing.
  */
 double Simulator::getCurrent(unsigned long timeStep, ItemBase* part, QString subpartName, double defaultValue) {
+	return getVectorValueOrDefault(timeStep, currentVectorName(part, subpartName).toStdString(), defaultValue);
+}
+
+/** The name ngspice gives to the current through a part. See getCurrent. */
+QString Simulator::currentVectorName(ItemBase* part, QString subpartName) {
 	QString instanceStr = part->instanceTitle().toLower();
 	instanceStr.append(subpartName.toLower());
 
@@ -1061,7 +1115,7 @@ double Simulator::getCurrent(unsigned long timeStep, ItemBase* part, QString sub
 		break;
 
 	}
-	return getVectorValueOrDefault(timeStep, instanceStr.toStdString(), defaultValue);
+	return instanceStr;
 }
 
 /**
@@ -1080,6 +1134,37 @@ double Simulator::currentForReading(unsigned long timeStep, ItemBase * part) {
 	catch (...) {
 		return none;
 	}
+}
+
+/** The current through a part at every step, or empty if it is not known. */
+std::vector<double> Simulator::currentVector(ItemBase * part) {
+	std::vector<double> result;
+	if (part->spice().indexOf("{instanceTitle}") <= 0) return result;
+	const QStringList subparts = part->getProperty("rgb").isEmpty() ? QStringList { "" } : QStringList { "R", "G", "B" };
+	try {
+		for (const QString & subpart : subparts) {
+			const auto values = m_simulator->getVecInfo(currentVectorName(part, subpart).toStdString());
+			if (result.empty()) result = values;
+			else for (size_t i = 0; i < std::min(result.size(), values.size()); i++) result[i] = std::max(result[i], values[i]);
+		}
+	}
+	catch (...) {
+		result.clear();
+	}
+	return result;
+}
+
+/** The voltage at a part's connector at every step, or empty if it is not in the simulation. */
+std::vector<double> Simulator::voltagesAt(long itemID, const QString & connectorID) {
+	double volts = 0;
+	if (!voltageAt(itemID, connectorID, volts)) return {};
+	for (const QPointer<ItemBase> & part : m_itemBases) {
+		if (part.isNull() || part->id() != itemID) continue;
+		foreach (ConnectorItem * connector, part->cachedConnectorItems()) {
+			if (connector->connectorSharedID() == connectorID) return voltageVector(connector);
+		}
+	}
+	return {};
 }
 
 bool Simulator::voltageAt(long itemID, const QString & connectorID, double & volts) {

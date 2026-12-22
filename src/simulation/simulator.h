@@ -57,6 +57,22 @@ public:
 	/** The voltage at a part's connector. False if it is not in the simulation. */
 	bool voltageAt(long itemID, const QString & connectorID, double & volts);
 
+	// Runs that show how the circuit changes over time
+	void startTimedSimulation();
+	bool isTimed() const { return m_isTimed; }
+	bool isPlaying() const { return m_showResultsTimer->isActive(); }
+	void setPaused(bool paused);
+	void showStep(unsigned long step);			// this also pauses
+	unsigned long currentStep() const { return m_currSimStep; }
+	unsigned long lastStep() const;
+	double stepTime() const { return m_simStepTime; }
+	double startTime() const { return m_simStartTime; }
+	double timeNow() const { return m_simStartTime + m_currSimStep * m_simStepTime; }
+	bool isWholeRunReady() const;				// so every step can be read with these
+	const QList<QPointer<ItemBase>> & simulatedParts() const { return m_itemBases; }	// in the schematic
+	std::vector<double> voltagesAt(long itemID, const QString & connectorID);
+	std::vector<double> currentVector(ItemBase * part);
+
 private:
 	void resetTimer();
 
@@ -74,6 +90,8 @@ signals:
 	void simulationStartedOrStopped(bool running);
 	void simulationEnabled(bool enabled);
 	void resultsShown();
+	void timedRunStarted();						// just before its first resultsShown
+	void timedRunFinished();
 
 protected:
 	void updateParts(QList<QPointer<ItemBase>>, int);
@@ -95,6 +113,9 @@ protected:
 	QString generateSvgPath(std::vector<double>, std::vector<double>, int, QString, double, double, double, double, double, double, double, double, QString, QString);
 	double getCurrent(unsigned long, ItemBase*, QString subpartName="", double defaultValue=0.0);
 	double currentForReading(unsigned long, ItemBase*);
+	QString currentVectorName(ItemBase*, QString subpartName);
+	void renderCurrentStep();
+	qint64 animationElapsed() const;
 	double getTransistorCurrent(unsigned long timeStep, QString spicePartName, TransistorLeg leg);
 	double getPower(unsigned long, ItemBase*, QString subpartName="");
 
@@ -130,6 +151,9 @@ protected:
 	QHash<ConnectorItem *, int> m_connector2netHash;
 	QHash<long, PartResult> m_results;
 	unsigned long m_resultsStep = 0;
+	bool m_timedRun = false;		// started by startTimedSimulation
+	bool m_isTimed = false;			// the present run is over time, however it was started
+	qint64 m_animationOffset = 0;	// ms shown before the last pause
 
 	QTimer *m_simTimer, *m_showResultsTimer;
 	unsigned long m_currSimStep, m_previousRenderedStep;

@@ -21,6 +21,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef BREADBOARDGRIDPANEL_H
 #define BREADBOARDGRIDPANEL_H
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
 #include <QTableView>
@@ -76,6 +77,11 @@ Q_SIGNALS:
 	void stepRequested(int direction);
 	void editRequested();
 	void simulatorRequested();
+	void timedRunRequested();
+	void pauseRequested();
+	void timeStepRequested(int direction);
+	void switchRequested(int direction);
+	void historyRequested();
 	void resultsRequested();
 	void readingRequested();
 	void useRequested();
@@ -145,6 +151,23 @@ protected:
 
 	void toggleSimulator();
 	void showResults();
+	void toggleTimedRun();
+	bool checkTimed();
+	bool checkRunReady();
+	void togglePause();
+	void showTimeStep(unsigned long step);
+	QStringList channelsNow() const;
+	/** Beep for each oscilloscope channel at this step. */
+	void beepChannels() const;
+	/** Every LED has its own pitch, and is louder with more current. One that goes off is short and soft. */
+	void beepLights(const QList<long> & on, bool goingOn, const QList<long> & off = QList<long>());
+	void beepWaiting();
+	/** For a moment of a paused run: the LEDs that go on, or else those that are lit. */
+	void beepMoment(const QList<long> & goingOn);
+	void goToTimeStep(int direction);
+	void goToSwitch(int direction);
+	void timedRunFinished();
+	void showHistory();
 	void showReading();
 	void usePart();
 
@@ -210,6 +233,13 @@ protected:
 	SimulatorReader m_reader;
 	bool m_justStarted = false;
 	bool m_justUsed = false;
+	bool m_justRestarted = false;		// a run over time, because the circuit changed
+	bool m_justStepped = false;
+	bool m_isJumping = false;			// to a switch, which does its own talking
+	SimulatorReader::Lights m_lights;
+	QTimer m_beepTimer;					// runs while LEDs beep
+	QList<long> m_waitingLights;		// to beep after that
+	QElapsedTimer m_sinceSpoken;
 
 	QPointer<ConnectorItem> m_wireStart;
 	bool m_wireKeysExplained = false;

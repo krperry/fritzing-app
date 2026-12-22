@@ -45,18 +45,27 @@ public:
 	void setSimulator(Simulator * simulator);
 	bool isRunning() const;
 
-	enum Light { NoChange, WentOff, WentOn };
+	/** The ids of LEDs. In a run over time, a very dim one counts as off. */
+	struct Lights { QList<long> lit, wentOn, wentOff, brightnessChanged; };
 	/** What is different since the last time this was called. */
-	QStringList changes(Light & light);
+	QStringList changes(Lights & lights);
+	/** The ids of every LED in the sketch, in the order of their names: LED2 before LED10. */
+	QList<long> allLights() const;
+	/** The amps through an LED now. If it is just going on, what it gets to a moment later. */
+	double lightCurrent(long id, bool goingOn) const;
 	void forget();
 
 	/** Every part that does something, and the parts that were left out. */
-	QString summary() const;
+	QString summary(const QStringList & more = QStringList()) const;
 	/** The voltage at a hole or pin, and the current through a part there. */
 	QString reading(ConnectorItem * connector, const QString & name, ItemBase * part) const;
 
 	static QString volts(double value);
 	static QString amps(double value);
+	static bool isBuzzer(ItemBase * part);
+	static bool isLed(ItemBase * part);
+	// The breadboard pins of a part with two of them. False if it has more or fewer.
+	static bool plusAndMinus(ItemBase * part, ConnectorItem * & plus, ConnectorItem * & minus);
 
 protected:
 	struct State {
@@ -65,6 +74,7 @@ protected:
 		bool isSwitch = false;
 		bool isLight = false;
 		bool isLit = false;
+		bool isDim = false;
 	};
 	State stateOf(ItemBase * part) const;
 	bool voltageAt(ConnectorItem * connector, double & volts) const;
