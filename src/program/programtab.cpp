@@ -244,6 +244,21 @@ void ProgramTab::showEvent(QShowEvent *event) {
 }
 
 
+QWidget * ProgramTab::codeEditor() const {
+	return m_textEdit;
+}
+
+QList<QWidget *> ProgramTab::toolbarControls() const {
+	return { m_newButton, m_openButton, m_saveButton, m_platformComboBox, m_boardComboBox, m_portComboBox, m_monitorButton, m_programButton };
+}
+
+QWidget * ProgramTab::firstControl() const {
+	Q_FOREACH (QWidget * control, toolbarControls()) {
+		if (control != nullptr && control->isVisible() && control->isEnabled()) return control;
+	}
+	return nullptr;
+}
+
 void ProgramTab::initMenus() {
 
 	m_newButton = new SketchToolButton("NewCode", this, m_programWindow->m_newAction);
@@ -345,6 +360,17 @@ void ProgramTab::initMenus() {
 	m_programButton->setObjectName("programCodeButton");
 	m_programButton->setEnabledIcon();					// seems to need this to display button icon first time
 	m_rightButtonsContainer->addWidget(m_programButton);
+
+	// for screen readers and the keyboard
+	m_textEdit->setAccessibleName(tr("Code"));
+	m_console->setAccessibleName(tr("Console output"));
+	m_platformComboBox->setAccessibleName(platformLabel->text());
+	m_boardComboBox->setAccessibleName(boardLabel->text());
+	m_portComboBox->setAccessibleName(portLabel->text());
+	const QList<QWidget *> controls = toolbarControls();
+	for (int i = 1; i < controls.count(); i++) {
+		setTabOrder(controls.at(i - 1), controls.at(i));
+	}
 
 
 	//    QFrame * superFrame = new QFrame();

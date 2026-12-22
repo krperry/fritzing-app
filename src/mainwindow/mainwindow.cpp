@@ -363,7 +363,7 @@ MainWindow::MainWindow(ReferenceModel *referenceModel, QWidget * parent) :
 	shortcut = new QShortcut(QKeySequence(tr("Meta+Shift+Ctrl+R", "Rotate Counterclockwise")), this);
 	connect(shortcut, SIGNAL(activated()), this, SLOT(rotateIncCCWRubberBand()));
 
-	shortcut = new QShortcut(QKeySequence(tr("Shift+Ctrl+Tab", "Toggle Active Layer")), this);
+	shortcut = new QShortcut(QKeySequence(tr("Shift+Ctrl+L", "Toggle Active Layer")), this);
 	connect(shortcut, SIGNAL(activated()), this, SLOT(toggleActiveLayer()));
 
 
@@ -499,6 +499,7 @@ void MainWindow::init(ReferenceModel *referenceModel, bool lockFiles) {
 	connectPairs();
 
 	setInitialView();
+	createViewTabShortcuts();
 
 	this->installEventFilter(this);
 

@@ -821,6 +821,10 @@ void ProgramWindow::sendProgram() {
 	currentWidget()->sendProgram();
 }
 
+ProgramTab * ProgramWindow::currentProgramTab() {
+	return currentWidget();
+}
+
 ProgramTab * ProgramWindow::currentWidget() {
 	return qobject_cast<ProgramTab *>(m_tabWidget->currentWidget());
 }

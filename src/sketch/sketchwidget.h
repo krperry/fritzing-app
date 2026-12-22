@@ -315,6 +315,8 @@ public:
 	void setRatsnestWidth(double);
 	void setAnyInRotation();
 	ConnectorItem * findConnectorItem(ConnectorItem * foreignConnectorItem);
+	// outlines the connector being explored from the breadboard grid; nullptr for none
+	void setKeyboardCursor(ConnectorItem * connectorItem);
 	void setGroundFillSeedForCommand(long id, const QString & connectorID, bool seed);
 	void setWireExtrasForCommand(long id, QDomElement &);
 	void resolveTemporary(bool, ItemBase *);
@@ -350,6 +352,8 @@ protected:
 	void adjustSceneRect(double zoomFactor, const QRectF &targetRect);
 	void dragEnterEvent(QDragEnterEvent *);
 	bool dragEnterEventAux(QDragEnterEvent *);
+	QPointer<ConnectorItem> m_keyboardCursor;
+
 	bool setDroppingItemAndOffset(const QPoint & pos, const QPointF & offset, ModelPart * modelPart);
 	virtual bool canDropModelPart(ModelPart *);
 
@@ -440,6 +444,7 @@ protected:
 	virtual const QString & hoverEnterWireConnectorMessage(QGraphicsSceneHoverEvent * event, ConnectorItem * item);
 	virtual const QString & hoverEnterPartConnectorMessage(QGraphicsSceneHoverEvent * event, ConnectorItem * item);
 	void partLabelChangedAux(ItemBase * pitem,const QString & oldText, const QString &newText);
+	void drawKeyboardCursor(QPainter * painter);
 	void drawBackground( QPainter * painter, const QRectF & rect );
     void drawForeground( QPainter * painter, const QRectF & rect );
 	void handleConnect(QDomElement & connect, ModelPart *, const QString & fromConnectorID, ViewLayer::ViewLayerID, QStringList & alreadyConnected,

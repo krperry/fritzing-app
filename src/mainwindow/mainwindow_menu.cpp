@@ -31,6 +31,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDesktopServices>
 #include <QMimeData>
 
+#include "accessibility/breadboardgridpanel.h"
 #include "mainwindow.h"
 #include "../debugdialog.h"
 #include "../waitpushundostack.h"
@@ -369,6 +370,7 @@ bool MainWindow::loadWhich(const QString & fileName, bool setAsLastOpened, bool 
 		this->show();
 	}
 
+	focusStartingView();
 	return result;
 }
 
@@ -1244,6 +1246,21 @@ void MainWindow::createViewMenuActions(bool showWelcome) {
 	m_showBreadboardAct->setCheckable(true);
 	connect(m_showBreadboardAct, SIGNAL(triggered()), this, SLOT(showBreadboardView()));
 
+	m_showBreadboardGridAct = new QAction(tr("Explore Breadboard &Grid"), this);
+	m_showBreadboardGridAct->setShortcut(tr("Shift+Ctrl+B"));
+	m_showBreadboardGridAct->setStatusTip(tr("Explore the breadboard hole by hole with the keyboard"));
+	connect(m_showBreadboardGridAct, SIGNAL(triggered()), this, SLOT(showBreadboardGrid()));
+
+	m_nextAreaAct = new QAction(tr("Next Area"), this);
+	m_nextAreaAct->setShortcut(tr("F6"));
+	m_nextAreaAct->setStatusTip(tr("Move the keyboard to the next area of the window"));
+	connect(m_nextAreaAct, SIGNAL(triggered()), this, SLOT(focusNextArea()));
+
+	m_previousAreaAct = new QAction(tr("Previous Area"), this);
+	m_previousAreaAct->setShortcut(tr("Shift+F6"));
+	m_previousAreaAct->setStatusTip(tr("Move the keyboard to the previous area of the window"));
+	connect(m_previousAreaAct, SIGNAL(triggered()), this, SLOT(focusPreviousArea()));
+
 	m_showSchematicAct = new QAction(tr("&Show Schematic"), this);
 	m_showSchematicAct->setShortcut(controls.at(controlIndex++));
 	m_showSchematicAct->setStatusTip(tr("Show the schematic view"));
@@ -1265,6 +1282,7 @@ void MainWindow::createViewMenuActions(bool showWelcome) {
 		QList<QAction *> viewMenuActions;
 		if (m_welcomeView) viewMenuActions << m_showWelcomeAct;
 		viewMenuActions << m_showBreadboardAct << m_showSchematicAct << m_showPCBAct << m_showProgramAct;
+		if (m_breadboardGridPanel) viewMenuActions << m_showBreadboardGridAct << m_nextAreaAct << m_previousAreaAct;
 		m_programView->createViewMenuActions(viewMenuActions);
 	}
 
@@ -1592,6 +1610,12 @@ void MainWindow::createViewMenu()
 	m_viewMenu->addAction(m_showSchematicAct);
 	m_viewMenu->addAction(m_showPCBAct);
 	if (m_programView) m_viewMenu->addAction(m_showProgramAct);
+	if (m_breadboardGridPanel) {
+		m_viewMenu->addSeparator();
+		m_viewMenu->addAction(m_showBreadboardGridAct);
+		m_viewMenu->addAction(m_nextAreaAct);
+		m_viewMenu->addAction(m_previousAreaAct);
+	}
 	m_viewMenu->addSeparator();
 	if (m_binManager) {
 		m_viewMenu->addAction(m_showPartsBinIconViewAct);

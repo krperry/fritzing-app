@@ -8333,7 +8333,38 @@ void SketchWidget::drawBackground( QPainter * painter, const QRectF & rect )
 	}
 }
 
+void SketchWidget::setKeyboardCursor(ConnectorItem * connectorItem) {
+	if (m_keyboardCursor == connectorItem) return;
+
+	m_keyboardCursor = connectorItem;
+	if (connectorItem != nullptr && isVisible()) {
+		ensureVisible(connectorItem->sceneBoundingRect());
+	}
+	viewport()->update();
+}
+
+void SketchWidget::drawKeyboardCursor(QPainter * painter) {
+	if (m_keyboardCursor == nullptr) return;
+
+	const QRectF hole = m_keyboardCursor->sceneBoundingRect();
+	const QRectF box = hole.adjusted(-hole.width(), -hole.height(), hole.width(), hole.height());
+	painter->save();
+	painter->setBrush(Qt::NoBrush);
+	// dark on light, so that it shows on any background
+	QPen pen(Qt::white, 6);
+	pen.setCosmetic(true);
+	painter->setPen(pen);
+	painter->drawRect(box);
+	pen.setColor(Qt::black);
+	pen.setWidth(3);
+	painter->setPen(pen);
+	painter->drawRect(box);
+	painter->restore();
+}
+
 void SketchWidget::drawForeground ( QPainter * painter, const QRectF & rect ) {
+	drawKeyboardCursor(painter);
+
 	if(!m_simMessage.isEmpty()) {
 		//Set the font size based on the zoom
 		QFont font = painter->font();

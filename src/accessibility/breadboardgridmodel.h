@@ -1,0 +1,89 @@
+/*******************************************************************
+
+Part of the Fritzing project - http://fritzing.org
+Copyright (c) 2026 Fritzing
+
+Fritzing is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+Fritzing is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
+
+********************************************************************/
+
+#ifndef BREADBOARDGRIDMODEL_H
+#define BREADBOARDGRIDMODEL_H
+
+#include <QAbstractTableModel>
+#include <QHash>
+#include <QPersistentModelIndex>
+#include <QPointer>
+#include <QStringList>
+
+#include "breadboardlayout.h"
+#include "connectors/connectoritem.h"
+#include "items/itembase.h"
+
+/**
+ * Presents one breadboard as a table of holes. It keeps no copy of the
+ * circuit: every description is read from the sketch when it is asked for.
+ */
+class BreadboardGridModel : public QAbstractTableModel
+{
+	Q_OBJECT
+
+public:
+	explicit BreadboardGridModel(QObject * parent = nullptr);
+
+	void setBreadboard(ItemBase * breadboard);
+	ItemBase * breadboard() const { return m_breadboard; }
+	bool isStale() const;
+	void contentsChanged();
+
+	const BreadboardLayout & layout() const { return m_layout; }
+
+	int rowCount(const QModelIndex & parent = QModelIndex()) const override;
+	int columnCount(const QModelIndex & parent = QModelIndex()) const override;
+	QVariant data(const QModelIndex & index, int role = Qt::DisplayRole) const override;
+	QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
+
+	ConnectorItem * connectorAt(const QModelIndex & index) const;
+	QModelIndex indexOf(ConnectorItem * hole) const;
+	QModelIndex firstHole() const;
+
+	// extra words spoken before the hole the next time it is read
+	void setSpokenPrefix(const QModelIndex & index, const QString & prefix);
+
+	QString shortDescription(const QModelIndex & index) const;
+	QString details(const QModelIndex & index) const;
+	QString connections(const QModelIndex & index) const;
+
+	bool isUsed(const QModelIndex & index) const;
+	QList<ItemBase *> partsAt(const QModelIndex & index) const;
+
+	static QString partName(ItemBase * part);
+	static QString pinName(ConnectorItem * pin);
+	QString connectorName(ConnectorItem * connector) const;
+	// what is plugged or wired straight into this connector
+	QStringList attachments(ConnectorItem * connector) const;
+
+protected:
+	QList<ConnectorItem *> strip(ConnectorItem * hole) const;
+	static QList<ConnectorItem *> farEnds(ConnectorItem * wireEnd);
+
+	QPointer<ItemBase> m_breadboard;
+	BreadboardLayout m_layout;
+	QList<QPointer<ConnectorItem>> m_holes;
+	QHash<QString, QList<int>> m_buses;
+	QPersistentModelIndex m_prefixIndex;
+	QString m_prefix;
+};
+
+#endif

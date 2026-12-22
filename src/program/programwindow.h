@@ -94,6 +94,7 @@ public:
 	void showMenus(bool);
 	void createViewMenuActions(QList<QAction *> &);
 	void print();
+	class ProgramTab * currentProgramTab();
 
 public Q_SLOTS:
 	void saveAll();

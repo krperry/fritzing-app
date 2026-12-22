@@ -91,6 +91,11 @@ public:
 	void setBoard(const QString &);
 	void appendToConsole(const QString &);
 	void initMenus();
+
+	QWidget * codeEditor() const;
+	// the first button or list below the code that can be used
+	QWidget * firstControl() const;
+
 public Q_SLOTS:
 	void setPlatform(Platform * newPlatform);
 	void setPlatform(int index);
@@ -135,6 +140,7 @@ Q_SIGNALS:
 
 protected:
 	QFrame * createFooter();
+	QList<QWidget *> toolbarControls() const;
 
 protected Q_SLOTS:
 	void enableProgramButton();

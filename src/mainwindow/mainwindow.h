@@ -333,6 +333,9 @@ protected Q_SLOTS:
 	void setBackgroundColor();
 	void colorWiresByLength();
 	void showBreadboardView();
+	void showBreadboardGrid();
+	void focusNextArea();
+	void focusPreviousArea();
 	void showSchematicView();
 	void showProgramView();
 	void showPartsBinIconView();
@@ -664,6 +667,12 @@ protected:
 
 	// dock management
 	void createDockWindows();
+	void focusArea(int direction);
+	void createViewTabShortcuts();
+	void stepViewTab(int direction);
+	void focusCurrentView();
+	void focusStartingView();
+	void showEvent(QShowEvent * event) override;
 	void dontKeepMargins();
 	class FDockWidget * makeDock(const QString & title, QWidget * widget, int dockMinHeight, int dockDefaultHeight, Qt::DockWidgetArea area = Qt::RightDockWidgetArea, DockFactory dockFactory = NULL);
 	class FDockWidget * dockIt(FDockWidget* dock, int dockMinHeight, int dockDefaultHeight, Qt::DockWidgetArea area = Qt::RightDockWidgetArea);
@@ -726,6 +735,8 @@ protected:
 	bool m_migrationCheckPending = false;
 
 	QPointer<class BinManager> m_binManager;
+	QPointer<class BreadboardGridPanel> m_breadboardGridPanel;
+	QPointer<class FDockWidget> m_breadboardGridDock;
 	QPointer<QWidget> m_tabWidget;
 	QPointer<ReferenceModel> m_referenceModel;
 	QPointer<class SketchModel> m_sketchModel;
@@ -886,6 +897,9 @@ protected:
 	QAction *m_colorWiresByLengthAct = nullptr;
 	QAction *m_showWelcomeAct = nullptr;
 	QAction *m_showBreadboardAct = nullptr;
+	QAction *m_showBreadboardGridAct = nullptr;
+	QAction *m_nextAreaAct = nullptr;
+	QAction *m_previousAreaAct = nullptr;
 	QAction *m_showSchematicAct = nullptr;
 	QAction *m_showProgramAct = nullptr;
 	QAction *m_showPCBAct = nullptr;

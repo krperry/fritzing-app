@@ -21,14 +21,29 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStatusBar>
 #include <QtDebug>
 #include <QApplication>
+#include <QShortcut>
+#include <QShowEvent>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QTimer>
 
 #include "mainwindow.h"
 #include "fdockwidget.h"
 #include "debugdialog.h"
 
 #include "dock/layerpalette.h"
+#include "accessibility/announce.h"
+#include "accessibility/breadboardgridpanel.h"
 #include "infoview/htmlinfoview.h"
 #include "partsbinpalette/binmanager/binmanager.h"
+#include "partsbinpalette/partsbinpalettewidget.h"
+#include "partsbinpalette/partsbinview.h"
+#include "sketch/breadboardsketchwidget.h"
+#include "sketch/pcbsketchwidget.h"
+#include "sketch/schematicsketchwidget.h"
+#include "waitpushundostack.h"
+#include "program/programtab.h"
+#include "program/programwindow.h"
 #include "utils/fileprogressdialog.h"
 #include "utils/fsizegrip.h"
 #include "utils/misc.h"
@@ -38,6 +53,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 static constexpr int PartsBinMinHeight = 100;
 static constexpr int UndoHistoryDefaultHeight = 70;
+static constexpr int BreadboardGridMinHeight = 200;
+static constexpr int BreadboardGridDefaultHeight = 320;
 static constexpr int UndoHistoryMinHeight = UndoHistoryDefaultHeight;
 const int MainWindow::DockMinWidth = 130;
 const int MainWindow::DockMinHeight = 30;
@@ -72,6 +89,11 @@ void MainWindow::createDockWindows()
 	m_layerPalette->setMinimumSize(DockMinWidth, DockMinHeight);
 	m_layerPalette->setShowAllLayersAction(m_showAllLayersAct);
 	m_layerPalette->setHideAllLayersAction(m_hideAllLayersAct);
+
+	if (m_breadboardGridPanel != nullptr) {
+		m_breadboardGridDock = makeDock(tr("Breadboard Grid", "dock widget title"), m_breadboardGridPanel, BreadboardGridMinHeight, BreadboardGridDefaultHeight, Qt::BottomDockWidgetArea);
+		m_breadboardGridDock->hide();
+	}
 
 	if (m_programView == nullptr) {
 		m_windowMenu->addSeparator();
@@ -306,6 +328,9 @@ void MainWindow::initDock() {
 	m_binManager = new BinManager(m_referenceModel, m_infoView, m_undoStack, this);
 	m_binManager->initStandardBins();
 
+	m_breadboardGridPanel = new BreadboardGridPanel(m_breadboardGraphicsView, m_undoStack, this);
+	m_breadboardGridPanel->hide();
+
 	//DebugDialog::debug("after creating bins");
 	if (m_fileProgressDialog != nullptr) {
 		m_fileProgressDialog->setValue(89);
@@ -322,6 +347,155 @@ void MainWindow::moreInitDock() {
 	}
 }
 
+
+void MainWindow::showBreadboardGrid() {
+	if (m_breadboardGridPanel == nullptr || m_breadboardGridDock == nullptr) return;
+
+	showBreadboardView();
+	m_breadboardGridDock->show();
+	m_breadboardGridDock->raise();
+	if (m_breadboardGridDock->isFloating()) m_breadboardGridDock->activateWindow();
+	m_breadboardGridPanel->focusGrid();
+}
+
+void MainWindow::focusNextArea() {
+	focusArea(1);
+}
+
+void MainWindow::focusPreviousArea() {
+	focusArea(-1);
+}
+
+void MainWindow::focusArea(int direction) {
+	struct Area { QString name; QWidget * widget; QWidget * container; };
+	QList<Area> areas;
+	auto add = [&areas](const QString & name, QWidget * widget, QWidget * container) {
+		if (widget != nullptr && container != nullptr && widget->isVisible()) areas.append({name, widget, container});
+	};
+
+	// F6 leaves the code for the view tabs first, then the other areas
+	auto * tabs = qobject_cast<QTabWidget *>(m_tabWidget);
+	ProgramTab * codeTab = (m_programView != nullptr && m_programView->isVisible()) ? m_programView->currentProgramTab() : nullptr;
+	if (codeTab != nullptr) {
+		add(tr("Code buttons"), codeTab->firstControl(), codeTab);
+		add(tr("Code"), codeTab->codeEditor(), codeTab->codeEditor());
+		add(tr("Views"), tabs->tabBar(), tabs);
+	}
+
+	if (m_breadboardGridPanel != nullptr) {
+		add(tr("Breadboard grid"), m_breadboardGridPanel->gridWidget(), m_breadboardGridPanel);
+	}
+	if (m_binManager != nullptr && m_binManager->currentBin() != nullptr) {
+		add(tr("Parts"), dynamic_cast<QWidget *>(m_binManager->currentBin()->currentView()), m_binManager);
+	}
+	if (m_infoView != nullptr) {
+		// the first field that can be used, not the scroll area around it
+		QWidget * field = m_infoView;
+		Q_FOREACH (QWidget * child, m_infoView->findChildren<QWidget *>()) {
+			if (child->isVisible() && child->isEnabled() && (child->focusPolicy() & Qt::TabFocus)) {
+				field = child;
+				break;
+			}
+		}
+		add(tr("Inspector"), field, m_infoView);
+	}
+	if (codeTab == nullptr) add(tr("Views"), tabs->tabBar(), tabs);
+	if (areas.isEmpty()) return;
+
+	QWidget * focused = QApplication::focusWidget();
+	int current = -1;
+	for (int i = 0; i < areas.count(); i++) {
+		QWidget * container = areas.at(i).container;
+		if (focused == nullptr || (focused != container && !container->isAncestorOf(focused))) continue;
+		// one area can be inside another: the innermost one counts
+		if (current < 0 || areas.at(current).container->isAncestorOf(container)) current = i;
+	}
+	const int next = (current < 0) ? 0 : (current + direction + areas.count()) % areas.count();
+	const Area & area = areas.at(next);
+	area.widget->window()->activateWindow();
+	area.widget->setFocus(Qt::ShortcutFocusReason);
+	Accessibility::announce(area.widget, area.name);
+}
+
+void MainWindow::createViewTabShortcuts() {
+	if (m_breadboardGridPanel == nullptr) return;		// not in the parts editor
+
+	// Shortcuts for the whole window. Left to themselves, the tabs inside the
+	// code view and the parts bin keep Ctrl+Tab, and the docks ignore it.
+	auto add = [this](const QKeySequence & key, int direction) {
+		auto * shortcut = new QShortcut(key, this);
+		connect(shortcut, &QShortcut::activated, this, [this, direction]() { stepViewTab(direction); });
+	};
+	add(QKeySequence(Qt::CTRL | Qt::Key_Tab), 1);
+	add(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), -1);
+
+	// The View menu is hidden in the code view, and shortcuts that belong only
+	// to a hidden menu do nothing.
+	addActions({m_showBreadboardGridAct, m_nextAreaAct, m_previousAreaAct});
+
+	// for screen readers only; nothing is shown
+	m_breadboardGraphicsView->setAccessibleName(tr("Breadboard picture"));
+	m_breadboardGraphicsView->setAccessibleDescription(tr("To explore the breadboard with the keyboard, press %1")
+		.arg(m_showBreadboardGridAct->shortcut().toString(QKeySequence::NativeText)));
+	m_schematicGraphicsView->setAccessibleName(tr("Schematic picture"));
+	m_pcbGraphicsView->setAccessibleName(tr("PCB picture"));
+}
+
+void MainWindow::stepViewTab(int direction) {
+	auto * tabs = qobject_cast<QTabWidget *>(m_tabWidget);
+	if (tabs == nullptr || tabs->count() == 0) return;
+
+	int next = tabs->currentIndex();
+	do {
+		next = (next + direction + tabs->count()) % tabs->count();
+	} while (next != tabs->currentIndex() && !tabs->isTabEnabled(next));
+
+	tabs->setCurrentIndex(next);
+	focusCurrentView();
+	Accessibility::announce(QApplication::focusWidget(), tr("%1 tab").arg(tabs->tabText(next).trimmed()));
+}
+
+void MainWindow::focusCurrentView() {
+	auto * tabs = qobject_cast<QTabWidget *>(m_tabWidget);
+	QWidget * page = currentTabWidget();
+	if (tabs == nullptr || page == nullptr) return;
+
+	if (page == m_breadboardWidget) {
+		const bool gridOpen = m_breadboardGridDock != nullptr && m_breadboardGridDock->isVisible();
+		if (gridOpen || Accessibility::screenReaderRunning()) showBreadboardGrid();
+		else m_breadboardGraphicsView->setFocus(Qt::ShortcutFocusReason);
+		return;
+	}
+	if (page == m_schematicWidget) {
+		m_schematicGraphicsView->setFocus(Qt::ShortcutFocusReason);
+		return;
+	}
+	if (page == m_pcbWidget) {
+		m_pcbGraphicsView->setFocus(Qt::ShortcutFocusReason);
+		return;
+	}
+	if (m_programView != nullptr && page->isAncestorOf(m_programView)) {
+		// stay on the tab, and let Tab go from there into the code
+		if (ProgramTab * codeTab = m_programView->currentProgramTab()) setTabOrder(tabs->tabBar(), codeTab->codeEditor());
+	}
+	tabs->tabBar()->setFocus(Qt::ShortcutFocusReason);
+}
+
+void MainWindow::focusStartingView() {
+	if (m_breadboardGridPanel == nullptr) return;
+
+	// wait until the window and the sketch are ready
+	QTimer::singleShot(0, this, [this]() {
+		if (!isVisible()) return;
+		// without a screen reader, leave the focus where it has always been
+		if (m_breadboardGridDock->isVisible() || Accessibility::screenReaderRunning()) focusCurrentView();
+	});
+}
+
+void MainWindow::showEvent(QShowEvent * event) {
+	FritzingWindow::showEvent(event);
+	if (!event->spontaneous()) focusStartingView();
+}
 
 void MainWindow::saveDocks()
 {
