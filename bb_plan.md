@@ -33,7 +33,8 @@ well with all three. The visible focus outline and the Mac and Linux keys are
 built too, but nothing has been tested on a Mac or Linux yet.
 
 Placing, moving, rotating and deleting parts is built and passes its checks,
-and is waiting to be tried with screen readers. Wiring comes next.
+and has had a first try with a screen reader. Wiring is built and passes its
+checks, and is waiting to be tried. The steps are in `add_wires.md`.
 
 ## Keep Fritzing the same for sighted mouse users
 
@@ -129,6 +130,7 @@ Building:
 
 - P: choose a part to place
 - W: start a wire here, then W again to finish it
+- K: choose the color of the wire being drawn, or of the wire at this hole
 - M: move the part at this hole
 - R: rotate the part being placed or moved. If nothing is held, it picks up
   the part at this hole and turns it
@@ -172,7 +174,7 @@ the parts list, and can start or finish a wire on any pin there:
 ## Wiring
 
 1. Go to the first hole or pin and press W: "Wire started at E14".
-2. Go to the second and press W: "Wire added, E14 to rail Z column 16".
+2. Go to the second and press W: "Wire added, E14 to Rail Z 16, blue".
 
 Fritzing warns you if both ends are already joined, since the wire would do
 nothing. You can choose the wire colour, or let Fritzing choose.

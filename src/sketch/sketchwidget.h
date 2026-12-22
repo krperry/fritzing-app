@@ -327,6 +327,10 @@ public:
 	ItemBase * placePart(ModelPart * modelPart, double degrees, const QString & pinID, QPointF target, const QHash<QString, ConnectorItem *> & legs);
 	bool movePart(ItemBase * part, double degrees, const QString & pinID, QPointF target, const QHash<QString, ConnectorItem *> & legs);
 	bool deletePart(ItemBase * part);
+	Wire * connectWire(ConnectorItem * from, ConnectorItem * to, const QString & undoText);
+	// with no wire, only sets the color for the next ones
+	void colorWire(Wire * wire, const QString & color);
+	QString nextWireColor() { return m_lastColorSelected.isEmpty() ? QString("blue") : m_lastColorSelected; }
 	// outlines where a part would go; empty for none
 	void setKeyboardPreview(const QPolygonF & body, const QList<QPointF> & pins);
 	void setGroundFillSeedForCommand(long id, const QString & connectorID, bool seed);

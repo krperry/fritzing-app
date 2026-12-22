@@ -68,6 +68,8 @@ Q_SIGNALS:
 	void deleteRequested();
 	void bendLegsRequested();
 	void besideRequested();
+	void wireRequested();
+	void colorRequested();
 	void confirmRequested();
 	void cancelRequested();
 
@@ -136,6 +138,13 @@ protected:
 	QString heldPinName(const HeldPin & pin) const;
 	void updatePreview();
 
+	// Drawing a wire changes nothing either until its second end is chosen.
+	bool isWiring() const;
+	void wireHere();
+	void stopWiring();
+	void chooseColor();
+	ConnectorItem * currentConnector() const;	// in the grid or the parts list
+
 	void deleteHere();
 	void deleteItem(ItemBase * item);
 	void showMenu();
@@ -162,6 +171,9 @@ protected:
 	QHash<QString, ConnectorItem *> m_legHoles;
 	bool m_keysExplained = false;
 	QString m_warned;					// the warning that Enter would override
+
+	QPointer<ConnectorItem> m_wireStart;
+	bool m_wireKeysExplained = false;
 
 	QPointer<QUndoStack> m_undoStack;
 	int m_undoIndex = 0;

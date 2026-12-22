@@ -374,12 +374,35 @@ QList<ConnectorItem *> BreadboardGridModel::pinsInOrder(ItemBase * part)
 	return pins;
 }
 
-QList<ItemBase *> BreadboardGridModel::wiresAt(const QModelIndex & index) const
+QString BreadboardGridModel::wireName(ItemBase * item) const
+{
+	auto * wire = qobject_cast<Wire *>(item);
+	if (wire == nullptr) return QString();
+	auto name = [this](const QList<ConnectorItem *> & ends) {
+		return ends.isEmpty() ? tr("a loose end") : connectorName(ends.first());
+	};
+	return tr("the wire from %1 to %2").arg(name(farEnds(wire->connector1())), name(farEnds(wire->connector0())));
+}
+
+ConnectorItem * BreadboardGridModel::freeHoleNear(ConnectorItem * hole) const
+{
+	ConnectorItem * best = nullptr;
+	double bestDistance = 0;
+	Q_FOREACH (ConnectorItem * other, strip(hole)) {
+		if (other == hole || !occupants(other, nullptr).isEmpty()) continue;
+		const double distance = QLineF(hole->sceneAdjustedTerminalPoint(nullptr), other->sceneAdjustedTerminalPoint(nullptr)).length();
+		if (best != nullptr && distance >= bestDistance) continue;
+		best = other;
+		bestDistance = distance;
+	}
+	return best;
+}
+
+QList<ItemBase *> BreadboardGridModel::wiresAt(ConnectorItem * connector)
 {
 	QList<ItemBase *> result;
-	ConnectorItem * hole = connectorAt(index);
-	if (hole == nullptr) return result;
-	for (const QPointer<ConnectorItem> & other : hole->connectedToItems()) {
+	if (connector == nullptr) return result;
+	for (const QPointer<ConnectorItem> & other : connector->connectedToItems()) {
 		if (other == nullptr || other->attachedTo() == nullptr || other->attachedToItemType() != ModelPart::Wire) continue;
 		if (!other->attachedTo()->getRatsnest()) result.append(other->attachedTo());
 	}

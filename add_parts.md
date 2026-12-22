@@ -1,81 +1,208 @@
-# Finding and adding parts from the keyboard
+# Tutorial: build a circuit you can hear
 
-These are the steps for testing part placement on the breadboard with a
-screen reader. You add parts in the Breadboard Grid, not in the Parts panel
-that F6 goes to. The Parts panel is made of pictures and still needs a mouse.
+In this tutorial you build a small circuit on Fritzing's breadboard, using
+only the keyboard and a screen reader. It has a battery, a push button, a
+resistor, an LED and a buzzer. When you build the real one and press the
+button, the buzzer sounds and the LED lights.
 
-Press Enter, Escape and the letter keys on their own, without Ctrl or Alt.
+## Before you start
 
-## 1. Get to the breadboard grid
+You work in the Breadboard Grid. Press the letter keys on their own, without
+Ctrl or Alt. On a Mac, use Command instead of Ctrl. This has not been tested
+on a Mac yet.
 
-1. Start Fritzing. A new, empty sketch has one breadboard in it.
-2. Press Ctrl+Shift+B. This opens the grid from any view.
-3. You should hear a hole, such as "Upper rails. Black. Rail Z 3, empty".
-   The arrow keys now move from hole to hole.
+- **Arrow keys:** move from hole to hole.
+- **Ctrl+G:** go to a hole. Type its name, such as `E5`, and press Enter.
+- **P:** find and place a part.
+- **W:** start a wire, and W again to finish it.
+- **L:** list of parts and their pins.
+- **Escape:** cancel.
+- **Ctrl+Z:** undo.
+- **Ctrl+Shift+B:** come back to the grid from anywhere.
 
-The color, red or black, is only spoken when you move onto a power rail.
+The breadboard has columns 1 to 63 and rows A to J:
 
-If you get lost, press Ctrl+Shift+B again. It always brings you back.
+- The five holes A to E in one column are joined together. So are F to J.
+- A gap runs from side to side between rows E and F. It is not joined.
+- Above row J are two long rails, Y and then Z. Every hole in a rail is
+  joined. Rail Y is red, for plus. Rail Z is black, for minus.
+- Some rail columns have no hole, and the grid says "no hole" there.
 
-## 2. Find and place a resistor
+## Part 1: place the parts
 
-1. Press Ctrl+G, type `E10` and press Enter. You are at hole E10.
-2. Press P. The Choose a Part window opens in its search field.
-3. Type `resistor` and wait a moment. You hear how many parts were found.
-4. Press Down Arrow to go to the results. Up and Down move through them.
-   Up from the first result goes back to the search field.
-5. On the resistor you want, press Enter.
-6. You are back in the grid, holding the resistor. You hear where each pin
-   would go: "Holding 220Ω Resistor. Pin 0 at E10, Pin 1 at E14".
-7. Use the arrow keys if you want to move it. The new holes are spoken.
-8. Press Enter to put it down. You hear "Placed R1" and the holes it is in.
+Start a new sketch and press Ctrl+Shift+B. You hear "Upper rails. Black. Rail
+Z 3, empty".
 
-To stop without adding anything, press Escape.
+### The battery
 
-## 3. Place an LED one leg at a time
+1. Press P. A search window opens.
+2. Type `battery` and wait until you hear how many parts were found.
+3. Press Down Arrow to go to the first result, "Battery". Press Enter.
+4. Press O to put it beside the breadboard. A warning about "no hole" before
+   this is normal, because the battery does not plug in.
 
-1. Press Ctrl+G, type `A20` and press Enter.
-2. Press P, type `LED`, press Down Arrow, then Enter on "Red LED - 5mm".
+You hear "Placed VCC1, Battery: beside the breadboard".
+
+### The button
+
+1. Go to E5 with Ctrl+G.
+2. Press P, type `pushbutton` and wait for the count.
+3. Press Down Arrow twice, to "Pushbutton, package [THT]". You want the one
+   that says THT in brackets, which has four legs. Press Enter.
+4. You hear a hole for each pin. Press Enter to put it down.
+
+You hear "Placed S1", with pins in F7, E7, F5 and E5. The button sits across
+the gap. Pressing it joins column 5 to column 7.
+
+### The resistor
+
+The resistor protects the LED from too much current.
+
+1. Go to D7.
+2. Press P, type `resistor`, press Down Arrow to "220 Ω Resistor", and press
+   Enter.
+3. Press Enter to put it down.
+
+You hear "Placed R1", with pin 0 in D7 and pin 1 in D11.
+
+### The LED
+
+1. Go to A10.
+2. Press P, type `LED`, press Down Arrow to "Red LED - 5mm", and press Enter.
+3. Press Enter to put it down.
+
+You hear "Placed LED1", with the cathode in A10 and the anode in A11. The
+anode is the plus leg and the cathode is the minus leg.
+
+### The buzzer
+
+Fritzing calls it a Piezo Speaker. You choose a hole for each of its legs, so
+they are as far apart as on many real buzzers.
+
+1. Go to G21.
+2. Press P, type `piezo`, press Down Arrow to "Piezo Speaker", and press
+   Enter.
 3. Press B to choose a hole for each leg.
-4. It asks for the cathode, the negative leg. Press Enter to use A20.
-5. It asks for the anode, the positive leg. Go to A25 and press Enter.
-6. You hear "Placed LED1", with the cathode in A20 and the anode in A25.
+4. It asks for pin1, the minus leg. Press Enter to use G21.
+5. It asks for pin2, the plus leg. Go to G24 and press Enter.
 
-## 4. Place a chip
+You hear "Placed J1", with pin1 in G21 and pin2 in G24. J1 is only the name
+Fritzing gives this part. It is not the hole J1.
 
-1. Press Ctrl+G, type `E30` and press Enter.
-2. Press P, type `555`, press Down Arrow, then Enter on "555 Timer, package
-   DIP8".
-3. Press Enter to put it down. It sits across the centre gap, in rows E and F.
+## Part 2: add the wires
 
-A chip that is not across the gap gives a warning, because its pins would be
-joined together. Try it from A30 to hear one.
+There are six wires. Fritzing says "Wire added" after each one, with both
+ends. If you want, press K while drawing a wire to choose its color.
 
-## 5. Add a part that is not on the breadboard
+### From the battery
 
-1. Press P, type `arduino uno`, press Down Arrow, then Enter.
-2. It goes beside the breadboard by itself.
-3. Press L for the list of parts. Right Arrow on a part opens its pins.
-4. Press Ctrl+Shift+B to go back to the grid.
-
-For a battery, press O while you are holding it to put it beside the
+The battery's pins are in the parts list, because it is not on the
 breadboard.
 
-## 6. Change your mind
+1. Press L. Press Down Arrow until you hear "VCC1, Battery".
+2. Press Right Arrow to open it, then Down Arrow until you hear "+: not
+   connected".
+3. Press W to start the wire.
+4. Press Ctrl+Shift+B to go back to the grid. Go to Y3 and press W.
+5. Press L. You are back on the plus pin. Press Up Arrow for the minus pin.
+6. Press W, then Ctrl+Shift+B. Go to Z3 and press W.
 
-First go to a hole that has the part in it. Alt+Right and Alt+Left jump from
-part to part.
+### On the breadboard
 
-- **M:** pick the part up and move it.
-- **R:** pick it up and turn it. Press R again to keep turning.
-- **Delete:** delete it.
-- **Ctrl+Z:** undo. You hear what was undone.
-- **Enter:** open a menu of everything you can do at this hole.
+For each of these, go to the first hole and press W, then go to the second
+hole and press W.
+
+1. **Y5 to J5:** plus to the button.
+2. **B10 to Z10:** the LED's minus leg to the black rail.
+3. **H7 to H24:** the button to the buzzer's plus leg.
+4. **H21 to Z21:** the buzzer's minus leg to the black rail.
+
+## Part 3: check it
+
+Go to each hole and press C. You should hear these, in any order:
+
+- **J5:** S1 Pin 3, S1 Pin 4 and VCC1 +
+- **E7:** J1 pin2, R1 Pin 0, S1 Pin 1 and S1 Pin 2
+- **A11:** LED1 anode and R1 Pin 1
+- **A10:** J1 pin1, LED1 cathode and VCC1 -
+
+If one is different, press L and check what each pin is connected to. To
+remove a wire, go to either end and press Delete.
+
+Press Ctrl+S to save your sketch.
+
+## Part 4: build the real one
+
+Fritzing does not make the sound itself. You hear it when you build the
+circuit with real parts.
+
+### What you need
+
+- A breadboard with power rails and jumper wires
+- A holder for two AA batteries, with wires, which gives 3 volts
+- A push button with four legs
+- A 220 ohm resistor
+- A red LED
+- A buzzer. Ask for an **active buzzer** that works at 3 volts, with two pins
+  or wires. Active means it sounds by itself when it gets power. A plain
+  piezo disc or a passive buzzer will only click
+
+### Telling the parts apart by touch
+
+- **LED:** on a new one, the longer leg is the anode, plus. The rim is often
+  flat on the cathode side, minus.
+- **Buzzer:** if one leg is longer, it is plus. If it has wires, red is plus
+  and black is minus, so ask someone or use a color reader app.
+- **Battery holder:** red is plus and black is minus here too.
+- **Resistor:** it works either way round. Keep it in a labelled bag, because
+  different values feel the same.
+
+### Put it together
+
+Leave the batteries out until the end. Turn the board so the gap runs from
+left to right, with column 1 on the left and row A nearest to you. The rails
+you need are the two farthest from you. Y is the one next to row J, and Z is
+the one at the edge.
+
+If your board's rails are marked the other way round, or have holes in
+different columns, that is fine. Keep all the plus wires in one rail and all
+the minus wires in the other. On some long boards the rails are split in the
+middle, but this circuit only uses the left half.
+
+1. **Button:** across the gap, with legs in E5, E7, F5 and F7. It clicks in
+   when it is the right way round.
+2. **Resistor:** D7 and D11.
+3. **LED:** short leg in A10, long leg in A11.
+4. **Buzzer:** minus in G21, plus in G24. If its legs are a different
+   distance apart, keep minus in column 21 and use another column for plus.
+   Then take the wire from H7 to that column instead of 24.
+5. **Wires:** Y5 to J5, B10 to Z10, H7 to H24, and H21 to Z21.
+6. **Battery holder:** plus wire in Y3, minus wire in Z3.
+7. Put the batteries in and press the button. The buzzer sounds and the LED
+   lights for as long as you hold it.
+
+### If it does not work
+
+Take the batteries out before you move anything.
+
+- **No sound:** check the batteries, then turn the buzzer round. Many only
+  work one way.
+- **It sounds all the time:** the button is turned a quarter of the way
+  round. Take it out, turn it and put it back.
+- **It only clicks:** the buzzer is passive. You need an active one.
+- **Sound but no light:** the LED may be the wrong way round. Someone who
+  can see, or a light detector app, can tell you if it is lit.
+- **Something gets warm:** take the batteries out at once, and check that no
+  wire joins the two rails.
+
+## More to try
+
+- **M:** pick up the part at this hole and move it.
+- **R:** pick it up and turn it.
+- **Enter:** a menu of everything you can do at this hole.
+- **I:** full details of this hole.
+- **Alt+arrow keys:** jump from part to part.
 
 If you hear a warning when you put a part down, press Enter again to put it
-there anyway, or Escape to cancel.
-
-## On a Mac
-
-Use Command instead of Ctrl, and Option instead of Alt. This has not been
-tested on a Mac yet.
+there anyway, or Escape to cancel. There is more about wires in
+`add_wires.md`.

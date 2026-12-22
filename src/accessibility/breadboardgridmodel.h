@@ -75,7 +75,11 @@ public:
 	QStringList occupants(ConnectorItem * hole, ItemBase * except) const;
 	// in the order of the part file; cachedConnectorItems has no fixed order
 	static QList<ConnectorItem *> pinsInOrder(ItemBase * part);
-	QList<ItemBase *> wiresAt(const QModelIndex & index) const;
+	QList<ItemBase *> wiresAt(const QModelIndex & index) const { return wiresAt(connectorAt(index)); }
+	static QList<ItemBase *> wiresAt(ConnectorItem * connector);
+	QString wireName(ItemBase * wire) const;
+	// the closest empty hole that is joined to this one by the breadboard
+	ConnectorItem * freeHoleNear(ConnectorItem * hole) const;
 
 	bool isUsed(const QModelIndex & index) const;
 	QList<ItemBase *> partsAt(const QModelIndex & index) const;

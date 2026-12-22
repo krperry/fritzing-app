@@ -25,6 +25,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "partchooserdialog.h"
 #include "connectors/connectoritem.h"
 #include "items/paletteitem.h"
+#include "items/wire.h"
 #include "model/modelpart.h"
 #include "sketch/sketchwidget.h"
 
@@ -41,6 +42,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSet>
 #include <QTransform>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 
 #include <algorithm>
 #include <QUndoStack>
@@ -155,6 +157,8 @@ void BreadboardGridView::keyPressEvent(QKeyEvent * event)
 		case Qt::Key_R: Q_EMIT rotateRequested(); return;
 		case Qt::Key_B: Q_EMIT bendLegsRequested(); return;
 		case Qt::Key_O: Q_EMIT besideRequested(); return;
+		case Qt::Key_W: Q_EMIT wireRequested(); return;
+		case Qt::Key_K: Q_EMIT colorRequested(); return;
 		case Qt::Key_Return:
 		case Qt::Key_Enter: Q_EMIT confirmRequested(); return;
 		case Qt::Key_Escape: Q_EMIT cancelRequested(); return;
@@ -400,9 +404,18 @@ BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * und
 	connect(m_view, &BreadboardGridView::deleteRequested, this, &BreadboardGridPanel::deleteHere);
 	connect(m_view, &BreadboardGridView::bendLegsRequested, this, &BreadboardGridPanel::startBendingLegs);
 	connect(m_view, &BreadboardGridView::besideRequested, this, &BreadboardGridPanel::putBeside);
-	connect(m_view, &BreadboardGridView::confirmRequested, this, [this]() { isHolding() ? confirm() : showMenu(); });
+	connect(m_view, &BreadboardGridView::wireRequested, this, &BreadboardGridPanel::wireHere);
+	connect(m_view, &BreadboardGridView::colorRequested, this, &BreadboardGridPanel::chooseColor);
+	connect(m_view, &BreadboardGridView::confirmRequested, this, [this]() {
+		if (isHolding()) confirm();
+		else if (isWiring()) wireHere();
+		else showMenu();
+	});
+	connect(m_parts, &QTreeWidget::currentItemChanged, this, [this]() { if (isWiring()) updatePreview(); });
 	connect(m_view, &BreadboardGridView::cancelRequested, this, [this]() {
-		if (isHolding()) cancelHolding(tr("Cancelled. Nothing was changed."));
+		if (!isHolding() && !isWiring()) return;
+		stopWiring();
+		cancelHolding(tr("Cancelled. Nothing was changed."));
 	});
 	m_parts->installEventFilter(this);
 	connect(m_parts, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem * item, int) { activatePart(item); });
@@ -433,6 +446,7 @@ void BreadboardGridPanel::showEvent(QShowEvent * event)
 
 void BreadboardGridPanel::hideEvent(QHideEvent * event)
 {
+	stopWiring();
 	if (isHolding()) stopHolding();
 	if (m_sketch != nullptr) m_sketch->setKeyboardCursor(nullptr);
 	QWidget::hideEvent(event);
@@ -532,6 +546,13 @@ void BreadboardGridPanel::updateParts()
 	if (signature == m_partsSignature) return;
 	m_partsSignature = signature;
 
+	auto objectOf = [](QTreeWidgetItem * item) { return item->data(0, Qt::UserRole).value<QPointer<QObject>>().data(); };
+	QObject * current = (m_parts->currentItem() != nullptr) ? objectOf(m_parts->currentItem()) : nullptr;
+	QSet<QObject *> open;
+	for (int i = 0; i < m_parts->topLevelItemCount(); i++) {
+		if (m_parts->topLevelItem(i)->isExpanded()) open.insert(objectOf(m_parts->topLevelItem(i)));
+	}
+
 	m_parts->clear();
 	for (const auto & part : contents) {
 		auto * item = new QTreeWidgetItem(m_parts, QStringList(part.first));
@@ -540,11 +561,24 @@ void BreadboardGridPanel::updateParts()
 			auto * child = new QTreeWidgetItem(item, QStringList(pin.text));
 			child->setData(0, Qt::UserRole, QVariant::fromValue(QPointer<QObject>(pin.connector)));
 		}
+		item->setExpanded(open.contains(objectOf(item)));
+	}
+	if (current == nullptr) return;
+	for (QTreeWidgetItemIterator it(m_parts); *it != nullptr; ++it) {
+		if (objectOf(*it) == current) {
+			m_parts->setCurrentItem(*it);
+			break;
+		}
 	}
 }
 
 void BreadboardGridPanel::activatePart(QTreeWidgetItem * item)
 {
+	if (isWiring()) {
+		// this rebuilds the list, so let it finish with the key first
+		QTimer::singleShot(0, this, &BreadboardGridPanel::wireHere);
+		return;
+	}
 	QList<QTreeWidgetItem *> pins;
 	if (item->childCount() == 0) pins << item;
 	for (int i = 0; i < item->childCount(); i++) pins << item->child(i);
@@ -585,8 +619,17 @@ bool BreadboardGridPanel::isHolding() const
 	return m_heldModel != nullptr || m_heldItem != nullptr;
 }
 
+bool BreadboardGridPanel::isWiring() const
+{
+	return m_wireStart != nullptr;
+}
+
 bool BreadboardGridPanel::checkFree()
 {
+	if (isWiring()) {
+		showMessage(tr("You are drawing a wire from %1. Press W at the other end, or Escape to cancel.").arg(m_model->connectorName(m_wireStart)));
+		return false;
+	}
 	if (!isHolding()) return true;
 	showMessage(tr("You are holding %1. Press Enter to put it down, or Escape to cancel.").arg(m_held.title));
 	return false;
@@ -835,6 +878,14 @@ QString BreadboardGridPanel::describePlaced(ItemBase * part) const
 void BreadboardGridPanel::updatePreview()
 {
 	if (m_sketch == nullptr) return;
+	if (isWiring()) {
+		const QPointF start = m_wireStart->sceneAdjustedTerminalPoint(nullptr);
+		ConnectorItem * end = currentConnector();
+		QList<QPointF> ends { start };
+		if (end != nullptr) ends << end->sceneAdjustedTerminalPoint(nullptr);
+		m_sketch->setKeyboardPreview(QPolygonF(ends), ends);
+		return;
+	}
 	ConnectorItem * target = m_model->connectorAt(m_view->currentIndex());
 	if (!isHolding() || target == nullptr || m_anchor < 0) {
 		m_sketch->setKeyboardPreview(QPolygonF(), QList<QPointF>());
@@ -965,6 +1016,148 @@ void BreadboardGridPanel::putDown(const QString & pinID, const QModelIndex & ind
 	showMessage((isNew ? tr("Placed %1, %2: %3") : tr("Moved %1, %2: %3")).arg(BreadboardGridModel::partName(part), part->title(), place));
 }
 
+ConnectorItem * BreadboardGridPanel::currentConnector() const
+{
+	if (!m_parts->hasFocus()) return m_model->connectorAt(m_view->currentIndex());
+	QTreeWidgetItem * item = m_parts->currentItem();
+	if (item == nullptr) return nullptr;
+	return qobject_cast<ConnectorItem *>(item->data(0, Qt::UserRole).value<QPointer<QObject>>().data());
+}
+
+void BreadboardGridPanel::wireHere()
+{
+	if (m_sketch == nullptr || (!isWiring() && !checkFree())) return;
+	if (isHolding()) return;
+
+	ConnectorItem * end = currentConnector();
+	if (end == nullptr) {
+		showMessage(m_parts->hasFocus() ? tr("Choose a pin for the wire. Right Arrow opens the pins of a part.") : tr("There is no hole here"));
+		return;
+	}
+	// A real wire cannot share a hole with a leg, so a pin that is plugged in
+	// is reached through an empty hole of the same strip.
+	QString place;
+	for (const QPointer<ConnectorItem> & other : end->connectedToItems()) {
+		if (!m_model->indexOf(other).isValid()) continue;
+		ConnectorItem * hole = m_model->freeHoleNear(other);
+		if (hole == nullptr) hole = other;
+		place = tr("%1, joined to %2").arg(m_model->connectorName(hole), m_model->connectorName(end));
+		end = hole;
+		break;
+	}
+	if (place.isEmpty()) place = m_model->connectorName(end);
+
+	QStringList warnings;
+	const QStringList others = m_model->indexOf(end).isValid() ? m_model->occupants(end, nullptr) : QStringList();
+	if (!others.isEmpty()) {
+		QString used = tr("%1 already has %2").arg(m_model->connectorName(end), others.join(", "));
+		ConnectorItem * free = m_model->freeHoleNear(end);
+		if (free != nullptr) used += tr(". %1 is empty and joined to it").arg(m_model->connectorName(free));
+		warnings << used;
+	}
+
+	if (!isWiring()) {
+		m_wireStart = end;
+		m_warned.clear();
+		updatePreview();
+		QString message = tr("Wire started at %1").arg(place);
+		if (!warnings.isEmpty()) message += tr(". Warning: %1").arg(warnings.first());
+		if (!m_wireKeysExplained) {
+			m_wireKeysExplained = true;
+			message += tr(". Go to the other end and press W again, or Escape to cancel. Press K to choose a color, or L to choose a pin in the parts list.");
+		}
+		showMessage(message);
+		return;
+	}
+
+	if (end == m_wireStart) {
+		showMessage(tr("The wire starts at %1. Go to the other end and press W, or Escape to cancel.").arg(place));
+		return;
+	}
+	QList<ConnectorItem *> joined { m_wireStart };
+	ConnectorItem::collectEqualPotential(joined, false, ViewGeometry::RatsnestFlag);
+	if (joined.contains(end)) {
+		warnings.prepend(tr("%1 and %2 are already joined, so this wire would do nothing").arg(m_model->connectorName(m_wireStart), m_model->connectorName(end)));
+	}
+	const QString warning = warnings.join(". ");
+	const QString key = QString("wire %1 %2 %3").arg(end->attachedToID()).arg(end->connectorSharedID(), warning);
+	if (!warning.isEmpty() && m_warned != key) {
+		m_warned = key;
+		showMessage(tr("Warning: %1. Press W again to add it anyway, or Escape to cancel.").arg(warning));
+		return;
+	}
+
+	const QString from = m_model->connectorName(m_wireStart);
+	ConnectorItem * start = m_wireStart;
+	stopWiring();
+	m_changing = true;
+	Wire * wire = m_sketch->connectWire(start, end, tr("Add wire from %1 to %2").arg(from, m_model->connectorName(end)));
+	m_changing = false;
+	refresh();
+	if (wire == nullptr) {
+		showMessage(tr("The wire could not be added"));
+		return;
+	}
+	showMessage(tr("Wire added, %1 to %2, %3").arg(from, place, Wire::colorTrans.key(wire->colorString(), wire->colorString())));
+}
+
+void BreadboardGridPanel::stopWiring()
+{
+	if (!isWiring()) return;
+	m_wireStart = nullptr;
+	m_warned.clear();
+	updatePreview();
+}
+
+void BreadboardGridPanel::chooseColor()
+{
+	if (m_sketch == nullptr || (!isWiring() && !checkFree())) return;
+
+	QWidget * source = m_parts->hasFocus() ? static_cast<QWidget *>(m_parts) : m_view;
+	const QPoint corner = m_parts->hasFocus() ? m_parts->viewport()->mapToGlobal(m_parts->visualItemRect(m_parts->currentItem()).bottomLeft())
+											  : m_view->viewport()->mapToGlobal(m_view->visualRect(m_view->currentIndex()).bottomLeft());
+	QPointer<Wire> wire;
+	if (!isWiring()) {
+		const QList<ItemBase *> wires = BreadboardGridModel::wiresAt(currentConnector());
+		if (wires.isEmpty()) {
+			showMessage(tr("There is no wire here. Press W to start one."));
+			return;
+		}
+		wire = qobject_cast<Wire *>(wires.first());
+		if (wires.count() > 1) {
+			QMenu which(this);
+			Q_FOREACH (ItemBase * item, wires) which.addAction(tr("Color of %1").arg(m_model->wireName(item)))->setData(QVariant::fromValue(QPointer<QObject>(item)));
+			which.setActiveAction(which.actions().first());
+			QAction * chosen = which.exec(corner);
+			wire = (chosen != nullptr) ? qobject_cast<Wire *>(chosen->data().value<QPointer<QObject>>().data()) : nullptr;
+		}
+		if (wire == nullptr) {
+			source->setFocus(Qt::OtherFocusReason);
+			return;
+		}
+	}
+
+	const QString now = (wire != nullptr) ? wire->colorString() : m_sketch->nextWireColor();
+	QMenu menu(this);
+	Q_FOREACH (const QString & name, Wire::colorNames) {
+		QAction * action = menu.addAction(name);
+		action->setCheckable(true);
+		action->setChecked(Wire::colorTrans.value(name) == now);
+		if (action->isChecked()) menu.setActiveAction(action);
+	}
+	if (menu.activeAction() == nullptr) menu.setActiveAction(menu.actions().first());
+	QAction * chosen = menu.exec(corner);
+	source->setFocus(Qt::OtherFocusReason);
+	if (chosen == nullptr) return;
+
+	const QString name = chosen->text();
+	const bool changing = wire != nullptr;
+	m_sketch->colorWire(wire, Wire::colorTrans.value(name));
+	const QString message = changing ? tr("%1 is now %2. New wires will be %2 too.").arg(m_model->wireName(wire), name)
+									 : tr("The wire will be %1").arg(name);
+	QTimer::singleShot(0, this, [this, message]() { showMessage(message); });
+}
+
 void BreadboardGridPanel::deleteHere()
 {
 	if (!checkFree()) return;
@@ -982,7 +1175,7 @@ void BreadboardGridPanel::deleteHere()
 	Q_FOREACH (ItemBase * item, items) {
 		const QPointer<ItemBase> pointer(item);
 		const bool isWire = item->itemType() == ModelPart::Wire;
-		menu.addAction(isWire ? tr("Delete the wire") : tr("Delete %1").arg(BreadboardGridModel::partName(item)), this, [this, pointer]() { deleteItem(pointer); });
+		menu.addAction(tr("Delete %1").arg(isWire ? m_model->wireName(item) : BreadboardGridModel::partName(item)), this, [this, pointer]() { deleteItem(pointer); });
 	}
 	menu.setActiveAction(menu.actions().first());
 	menu.exec(m_view->viewport()->mapToGlobal(m_view->visualRect(index).bottomLeft()));
@@ -992,7 +1185,7 @@ void BreadboardGridPanel::deleteItem(ItemBase * item)
 {
 	if (item == nullptr || m_sketch == nullptr) return;
 	const bool isWire = item->itemType() == ModelPart::Wire;
-	const QString name = isWire ? tr("the wire") : tr("%1, %2", "part label, part title").arg(BreadboardGridModel::partName(item), item->title());
+	const QString name = isWire ? m_model->wireName(item) : tr("%1, %2", "part label, part title").arg(BreadboardGridModel::partName(item), item->title());
 	const QPointer<QWidget> focus = QApplication::focusWidget();
 
 	// wires that only belong to the other views are in the scene but hidden
@@ -1045,6 +1238,8 @@ void BreadboardGridPanel::showMenu()
 		add(tr("&Rotate %1").arg(name), tr("R"), later([this]() { pickUp(1); }));
 	}
 	if (used) add(tr("&Delete"), tr("Delete"), later([this]() { deleteHere(); }));
+	add(tr("Start a &wire here"), tr("W"), later([this]() { wireHere(); }));
+	if (!m_model->wiresAt(index).isEmpty()) add(tr("Wire c&olor..."), tr("K"), later([this]() { chooseColor(); }));
 	add(tr("&Place a part here..."), tr("P"), later([this]() { choosePart(); }));
 	menu.addSeparator();
 	add(tr("Hole deta&ils"), tr("I"), later([this]() { showMessage(m_model->details(m_view->currentIndex())); }));
@@ -1074,12 +1269,15 @@ void BreadboardGridPanel::undoIndexChanged(int index)
 
 	// what is being held may no longer fit the sketch
 	const bool wasHolding = isHolding();
+	const bool wasWiring = isWiring();
+	stopWiring();
 	if (wasHolding) stopHolding();
 
 	QString message;
 	if (sameCount && index < before) message = tr("Undone: %1").arg(commandName(index));
 	else if (sameCount && index > before) message = tr("Redone: %1").arg(commandName(index - 1));
 	else if (wasHolding) message = tr("The sketch changed, so the part you were holding was put back");
+	if (wasWiring) message = tr("%1. The wire you were drawing was cancelled").arg(message.isEmpty() ? tr("The sketch changed") : message);
 	if (message.isEmpty() || !(m_view->hasFocus() || m_parts->hasFocus())) return;
 	QTimer::singleShot(0, this, [this, message]() { showMessage(message); });
 }
@@ -1097,6 +1295,18 @@ bool BreadboardGridPanel::eventFilter(QObject * object, QEvent * event)
 			if (item != nullptr && item->parent() != nullptr) item = item->parent();
 			if (item == nullptr || !checkFree()) return true;
 			deleteItem(qobject_cast<ItemBase *>(item->data(0, Qt::UserRole).value<QPointer<QObject>>().data()));
+			return true;
+		}
+		const int key = keyEvent->key();
+		if (keyEvent->modifiers() == Qt::NoModifier && (key == Qt::Key_W || (isWiring() && (key == Qt::Key_K || key == Qt::Key_Escape)))) {
+			event->accept();
+			if (event->type() == QEvent::ShortcutOverride) return true;
+			if (key == Qt::Key_W) wireHere();
+			else if (key == Qt::Key_K) chooseColor();
+			else {
+				stopWiring();
+				showMessage(tr("Cancelled. Nothing was changed."));
+			}
 			return true;
 		}
 	}

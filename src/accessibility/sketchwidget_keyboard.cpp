@@ -177,6 +177,33 @@ bool SketchWidget::deletePart(ItemBase * part)
 	return true;
 }
 
+Wire * SketchWidget::connectWire(ConnectorItem * from, ConnectorItem * to, const QString & undoText)
+{
+	if (from == nullptr || to == nullptr || from == to) return nullptr;
+
+	// the same commands as dragWireChanged, which draws a wire with the mouse
+	auto * parentCommand = new QUndoCommand(undoText);
+	auto * selectItemCommand = new SelectItemCommand(this, SelectItemCommand::NormalSelect, parentCommand);
+	new CleanUpWiresCommand(this, CleanUpWiresCommand::UndoOnly, parentCommand);
+	new CleanUpRatsnestsCommand(this, CleanUpWiresCommand::UndoOnly, parentCommand);
+	const long id = createWire(from, to, getTraceFlag(), false, BaseCommand::CrossView, parentCommand);
+	selectItemCommand->addRedo(id);
+	if (!m_lastColorSelected.isEmpty()) {
+		new WireColorChangeCommand(this, id, m_lastColorSelected, m_lastColorSelected, 1.0, 1.0, parentCommand);
+	}
+	new CleanUpRatsnestsCommand(this, CleanUpWiresCommand::RedoOnly, parentCommand);
+	new CleanUpWiresCommand(this, CleanUpWiresCommand::RedoOnly, parentCommand);
+	m_undoStack->push(parentCommand);
+	return qobject_cast<Wire *>(findItem(id));
+}
+
+void SketchWidget::colorWire(Wire * wire, const QString & color)
+{
+	scene()->clearSelection();
+	if (wire != nullptr) wire->setSelected(true);
+	changeWireColor(color);
+}
+
 void SketchWidget::setKeyboardPreview(const QPolygonF & body, const QList<QPointF> & pins)
 {
 	m_keyboardPreviewBody = body;

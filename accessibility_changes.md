@@ -47,6 +47,11 @@ The grid can now change the sketch. These keys only work inside it:
 - **Escape:** cancel, with nothing changed.
 - **Delete or Backspace:** delete the part or wire at this hole. It also
   works on a part in the Parts and pins list.
+- **W:** start a wire at this hole, then W or Enter at the other end. It also
+  works on a pin in the Parts and pins list. It warns if the hole is used or
+  the two ends are already joined.
+- **K:** choose the color of the wire being drawn, or of a wire at this hole.
+  As with the mouse, new wires use the last color chosen.
 - **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.
 
 On boards drawn with colored lines beside the power rails, the grid says "Red"
@@ -59,7 +64,11 @@ While a part is held, a dashed outline in the picture shows where it would
 go. Deleting a part this way also deletes wires joined directly to it, the
 same as the Delete key in the picture.
 
-The steps for adding parts are in `add_parts.md`.
+While a wire is being drawn, a thin line shows it in the picture. The
+finished wire is the same as one drawn with the mouse.
+
+A tutorial for building a circuit is in `add_parts.md`, with more on wires in
+`add_wires.md`.
 
 ## Names for screen readers
 
