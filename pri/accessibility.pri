@@ -17,12 +17,14 @@ HEADERS += \
 src/accessibility/announce.h \
 src/accessibility/breadboardgridmodel.h \
 src/accessibility/breadboardgridpanel.h \
-src/accessibility/breadboardlayout.h
+src/accessibility/breadboardlayout.h \
+src/accessibility/focusoutline.h
 
 SOURCES += \
 src/accessibility/announce.cpp \
 src/accessibility/breadboardgridmodel.cpp \
 src/accessibility/breadboardgridpanel.cpp \
-src/accessibility/breadboardlayout.cpp
+src/accessibility/breadboardlayout.cpp \
+src/accessibility/focusoutline.cpp
 
 win32: LIBS += -luser32

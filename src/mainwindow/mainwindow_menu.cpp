@@ -1261,6 +1261,13 @@ void MainWindow::createViewMenuActions(bool showWelcome) {
 	m_previousAreaAct->setStatusTip(tr("Move the keyboard to the previous area of the window"));
 	connect(m_previousAreaAct, SIGNAL(triggered()), this, SLOT(focusPreviousArea()));
 
+#ifdef Q_OS_MACOS
+	// Mac laptops need Fn for F6, so there is another way: Control+Command
+	// with the arrow keys
+	m_nextAreaAct->setShortcuts({m_nextAreaAct->shortcut(), QKeySequence(Qt::META | Qt::CTRL | Qt::Key_Right)});
+	m_previousAreaAct->setShortcuts({m_previousAreaAct->shortcut(), QKeySequence(Qt::META | Qt::CTRL | Qt::Key_Left)});
+#endif
+
 	m_showSchematicAct = new QAction(tr("&Show Schematic"), this);
 	m_showSchematicAct->setShortcut(controls.at(controlIndex++));
 	m_showSchematicAct->setStatusTip(tr("Show the schematic view"));

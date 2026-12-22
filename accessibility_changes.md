@@ -22,6 +22,10 @@ the documentation can be updated. Add to it whenever something changes.
 - **Window menu** has a new Breadboard Grid entry.
 - **Breadboard Grid panel** is hidden until it is opened. If it is open when
   Fritzing closes, it opens again next time, and the keyboard starts in it.
+- **Keyboard focus outline:** a black and white outline shows where the
+  keyboard is. It appears when Tab, F6 or the arrow keys are used to move
+  around, and goes away at the next mouse click. Moving a part in the
+  picture with the arrow keys does not make it appear.
 - **Highlight in the picture:** while the grid is open, a black and white
   box marks the current hole.
 
@@ -29,6 +33,15 @@ the documentation can be updated. Add to it whenever something changes.
 
 - When a sketch opens in the Breadboard view, or you move to that tab with
   Ctrl+Tab, the Breadboard Grid opens and the keyboard moves into it.
+
+## Keys on each system
+
+- **Linux:** the same keys as Windows.
+- **Mac:** Command instead of Ctrl, and Option instead of Alt, with two
+  exceptions. Control+Tab and Control+Shift+Tab step through the view tabs,
+  and Control+Command+Right and Left also work for F6 and Shift+F6.
+
+The Mac and Linux keys have not been tested on those systems yet.
 
 ## Not changed
 

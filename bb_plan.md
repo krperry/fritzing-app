@@ -29,8 +29,9 @@ highlights the same hole, so a sighted teacher or friend can follow along.
 
 Exploring the breadboard (read only) is built on the `accessible-breadboard`
 branch. It has been tried on Windows with JAWS, NVDA and Narrator, and works
-well with all three. Placing parts and wiring come after the visible focus
-outline and the Mac and Linux keys.
+well with all three. The visible focus outline and the Mac and Linux keys are
+built too, but nothing has been tested on a Mac or Linux yet. Placing parts
+comes next.
 
 ## Keep Fritzing the same for sighted mouse users
 

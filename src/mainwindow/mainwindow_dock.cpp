@@ -34,6 +34,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "dock/layerpalette.h"
 #include "accessibility/announce.h"
 #include "accessibility/breadboardgridpanel.h"
+#include "accessibility/focusoutline.h"
 #include "infoview/htmlinfoview.h"
 #include "partsbinpalette/binmanager/binmanager.h"
 #include "partsbinpalette/partsbinpalettewidget.h"
@@ -426,8 +427,16 @@ void MainWindow::createViewTabShortcuts() {
 		auto * shortcut = new QShortcut(key, this);
 		connect(shortcut, &QShortcut::activated, this, [this, direction]() { stepViewTab(direction); });
 	};
-	add(QKeySequence(Qt::CTRL | Qt::Key_Tab), 1);
-	add(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), -1);
+#ifdef Q_OS_MACOS
+	// Qt::CTRL is the Command key on a Mac, where Command+Tab switches
+	// between applications. Qt::META is the Control key.
+	const Qt::KeyboardModifier tabKey = Qt::MetaModifier;
+#else
+	const Qt::KeyboardModifier tabKey = Qt::ControlModifier;
+#endif
+	add(QKeySequence(tabKey | Qt::Key_Tab), 1);
+	add(QKeySequence(tabKey | Qt::ShiftModifier | Qt::Key_Tab), -1);
+	FocusOutline::install();
 
 	// The View menu is hidden in the code view, and shortcuts that belong only
 	// to a hidden menu do nothing.
