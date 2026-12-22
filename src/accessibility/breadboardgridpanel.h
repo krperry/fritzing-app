@@ -30,6 +30,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <functional>
 
 #include "heldpart.h"
+#include "simulatorreader.h"
 
 class BreadboardGridModel;
 class ConnectorItem;
@@ -74,6 +75,10 @@ Q_SIGNALS:
 	void reportRequested();
 	void stepRequested(int direction);
 	void editRequested();
+	void simulatorRequested();
+	void resultsRequested();
+	void readingRequested();
+	void useRequested();
 	void colorRequested();
 	void confirmRequested();
 	void cancelRequested();
@@ -106,6 +111,7 @@ public:
 	void focusGrid();
 	QWidget * gridWidget() const;
 	QWidget * partsWidget() const;
+	void setSimulator(Simulator * simulator);
 	void setSketchName(const std::function<QString()> & name) { m_sketchName = name; }
 
 public Q_SLOTS:
@@ -117,6 +123,8 @@ Q_SIGNALS:
 	// the part is selected, so the Inspector shows it
 	// The fields are the names of its main values.
 	void editPartRequested(const QString & partName, const QStringList & fields);
+	// change a value of the selected part that makes it a different part
+	void swapPartRequested(const QString & property, const QString & value);
 
 protected:
 	void showEvent(QShowEvent * event) override;
@@ -132,6 +140,13 @@ protected:
 	void showText(class CircuitTextDialog & dialog);
 	void goToStep(int direction);
 	void editPart();
+	ItemBase * currentPart() const;				// in the grid or the parts list
+	void selectOnly(ItemBase * part);
+
+	void toggleSimulator();
+	void showResults();
+	void showReading();
+	void usePart();
 
 	// Holding a part changes nothing in the sketch until it is put down.
 	struct Landing { HeldPin pin; ConnectorItem * hole = nullptr; };
@@ -191,12 +206,18 @@ protected:
 	std::function<QString()> m_sketchName;
 	int m_step = -1;					// of the build instructions
 
+	QPointer<Simulator> m_simulator;
+	SimulatorReader m_reader;
+	bool m_justStarted = false;
+	bool m_justUsed = false;
+
 	QPointer<ConnectorItem> m_wireStart;
 	bool m_wireKeysExplained = false;
 
 	QPointer<QUndoStack> m_undoStack;
 	int m_undoIndex = 0;
 	int m_undoCount = 0;
+	const QUndoCommand * m_nextRedo = nullptr;	// only compared, never used
 	// Fritzing calls a delete "14 items", as it counts hidden pieces in other views
 	QHash<const QUndoCommand *, QString> m_deleteNames;
 	bool m_changing = false;

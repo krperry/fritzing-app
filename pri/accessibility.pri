@@ -23,7 +23,9 @@ src/accessibility/circuittextdialog.h \
 src/accessibility/controlnames.h \
 src/accessibility/focusoutline.h \
 src/accessibility/heldpart.h \
-src/accessibility/partchooserdialog.h
+src/accessibility/partchooserdialog.h \
+src/accessibility/simulatorreader.h \
+src/accessibility/tone.h
 
 SOURCES += \
 src/accessibility/announce.cpp \
@@ -35,6 +37,8 @@ src/accessibility/circuittextdialog.cpp \
 src/accessibility/controlnames.cpp \
 src/accessibility/focusoutline.cpp \
 src/accessibility/partchooserdialog.cpp \
-src/accessibility/sketchwidget_keyboard.cpp
+src/accessibility/simulatorreader.cpp \
+src/accessibility/sketchwidget_keyboard.cpp \
+src/accessibility/tone.cpp
 
-win32: LIBS += -luser32
+win32: LIBS += -luser32 -lwinmm

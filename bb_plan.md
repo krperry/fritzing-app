@@ -36,9 +36,12 @@ Placing, moving, rotating and deleting parts is built and passes its checks,
 and has had a first try with a screen reader. Wiring is built and passes its
 checks, and has built a first circuit. The steps are in `add_wires.md`.
 
-Checking the circuit is built and passes its checks, and is waiting to be
-tried: the Circuit Report, saved build instructions, stepping through them,
-and changing values.
+Checking the circuit is built: the Circuit Report, saved build instructions,
+stepping through them, and changing values.
+
+The first part of hearing the simulator is built and passes its checks, and is
+waiting to be tried. The part for circuits that change over time is not
+started.
 
 ## Keep Fritzing the same for sighted mouse users
 
@@ -144,6 +147,10 @@ Building:
 - O: while holding a new part, put it beside the breadboard
 - Enter: confirm, or open the menu of actions for this hole
 - E: change the values of this part in the Inspector
+- X: run or stop the simulator
+- Q: what every part is doing while it runs
+- V: voltage at this hole, and the current through the part in it
+- U: press or release a button or switch, or turn a potentiometer
 - Delete: remove the part or wire here, after saying what it is
 - Escape: cancel, and say that nothing changed
 - Ctrl+Z: undo, and say what was undone
@@ -321,8 +328,10 @@ First, with the normal simulator, which works out one steady state:
 - Press switches and turn potentiometers from the keyboard
 - Faults in words: a short circuit, a part with too much current, a circuit
   the simulator cannot solve, and parts it leaves out
-- Simulation data for the Piezo Speaker, so it can say when a buzzer would
-  sound
+- Say when a buzzer would sound. Fritzing has no simulation data for the Piezo
+  Speaker, so this goes by the voltage across it. It works when the buzzer is
+  beside other parts, but not when current has to flow through the buzzer to
+  reach them
 
 Then, for circuits that change over time:
 

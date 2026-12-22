@@ -27,6 +27,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QElapsedTimer>
 #include <QPointer>
 
+#include <limits>
+
 enum TransistorLeg { BASE, COLLECTOR, EMITER };
 
 class Simulator : public QObject
@@ -41,6 +43,19 @@ public:
 	bool isSimulating();
 	void triggerSimulation();
 	void simulate();
+
+	/** What the picture shows for one part, for reading it out. */
+	struct PartResult {
+		bool simulated = false;
+		bool overloaded = false;		// drawn as smoke
+		double current = std::numeric_limits<double>::quiet_NaN();
+		double reading = std::numeric_limits<double>::quiet_NaN();	// of a multimeter
+		QString screen;					// and what its screen shows
+		int turning = 0;				// a motor: 1 clockwise, -1 counterclockwise
+	};
+	PartResult resultOf(long itemID) const { return m_results.value(itemID); }
+	/** The voltage at a part's connector. False if it is not in the simulation. */
+	bool voltageAt(long itemID, const QString & connectorID, double & volts);
 
 private:
 	void resetTimer();
@@ -58,6 +73,7 @@ public slots:
 signals:
 	void simulationStartedOrStopped(bool running);
 	void simulationEnabled(bool enabled);
+	void resultsShown();
 
 protected:
 	void updateParts(QList<QPointer<ItemBase>>, int);
@@ -77,7 +93,8 @@ protected:
 	double getVectorValueOrDefault(unsigned long timeStep, const std::string & vecName,  double defaultValue);
 	double calculateVoltage(unsigned long, ConnectorItem *, ConnectorItem *);
 	QString generateSvgPath(std::vector<double>, std::vector<double>, int, QString, double, double, double, double, double, double, double, double, QString, QString);
-	double getCurrent(unsigned long, ItemBase*, QString subpartName="");
+	double getCurrent(unsigned long, ItemBase*, QString subpartName="", double defaultValue=0.0);
+	double currentForReading(unsigned long, ItemBase*);
 	double getTransistorCurrent(unsigned long timeStep, QString spicePartName, TransistorLeg leg);
 	double getPower(unsigned long, ItemBase*, QString subpartName="");
 
@@ -111,6 +128,8 @@ protected:
 	QList<QPointer<ItemBase>> m_itemBases;
 	QHash<ItemBase *, ItemBase *> m_sch2bbItemHash;
 	QHash<ConnectorItem *, int> m_connector2netHash;
+	QHash<long, PartResult> m_results;
+	unsigned long m_resultsStep = 0;
 
 	QTimer *m_simTimer, *m_showResultsTimer;
 	unsigned long m_currSimStep, m_previousRenderedStep;

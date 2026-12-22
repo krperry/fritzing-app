@@ -143,10 +143,30 @@ To save the steps as a text file, press Enter at any hole and choose Build
 Instructions. Type a description if you want one, then press Enter to save.
 It is also in the File menu, under Export.
 
-## Part 4: build the real one
+## Part 4: try it in the simulator
 
-Fritzing does not make the sound itself. You hear it when you build the
-circuit with real parts.
+1. In the grid, press **X** to run the simulator. You hear: "Simulator
+   running. J1 is silent. LED1 is off. S1 is released."
+2. Press **U** to press the button. You hear a high tone, then: "S1 is
+   pressed. J1 would buzz, 3 volts. LED1 is on, 4.09 milliamps."
+3. Press **U** again to let go. You hear a low tone, and the LED and buzzer
+   are off again.
+4. Press **V** at any hole to hear its voltage, and the current through the
+   part there.
+5. Press **Q** to hear everything again.
+6. Press **X** to stop.
+
+To hear a fault, run the simulator and join the two rails with a wire, from Y6
+to Z6. It warns that the battery is overloaded. Press Ctrl+Z to undo it. Never
+do this with a real battery.
+
+If you do not want the tones, press Enter at any hole and turn off "Tones when
+LEDs turn on and off".
+
+## Part 5: build the real one
+
+Fritzing does not make the buzzer's own sound. You hear that when you build
+the circuit with real parts.
 
 ### What you need
 

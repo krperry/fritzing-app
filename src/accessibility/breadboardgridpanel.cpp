@@ -25,10 +25,12 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "circuittext.h"
 #include "circuittextdialog.h"
 #include "partchooserdialog.h"
+#include "tone.h"
 #include "connectors/connectoritem.h"
 #include "items/paletteitem.h"
 #include "items/wire.h"
 #include "model/modelpart.h"
+#include "simulation/simulator.h"
 #include "sketch/sketchwidget.h"
 
 #include <QAbstractButton>
@@ -44,6 +46,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QSet>
+#include <QSettings>
 #include <QTransform>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -58,6 +61,10 @@ static constexpr int CellWidth = 46;
 static constexpr int DetailsHeight = 90;
 static constexpr int MaxPinsSpoken = 4;
 static constexpr double SamePosition = 1;		// scene units
+static const QString TonesSetting = "breadboardGrid/ledTones";
+// as they are in the part files, so not translated
+static const QString SwitchStatus = "switch status", SwitchPressed = "Pressed", SwitchReleased = "Released";
+static const QString KnobStatus = "knob status";
 static constexpr int DeleteDelay = 250;		// ms, longer than the undo stack takes to delete
 
 BreadboardGridView::BreadboardGridView(QWidget * parent) : QTableView(parent)
@@ -166,6 +173,10 @@ void BreadboardGridView::keyPressEvent(QKeyEvent * event)
 		case Qt::Key_T: Q_EMIT reportRequested(); return;
 		case Qt::Key_S: Q_EMIT stepRequested(modifiers == Qt::ShiftModifier ? -1 : 1); return;
 		case Qt::Key_E: Q_EMIT editRequested(); return;
+		case Qt::Key_X: Q_EMIT simulatorRequested(); return;
+		case Qt::Key_Q: Q_EMIT resultsRequested(); return;
+		case Qt::Key_V: Q_EMIT readingRequested(); return;
+		case Qt::Key_U: Q_EMIT useRequested(); return;
 		case Qt::Key_Return:
 		case Qt::Key_Enter: Q_EMIT confirmRequested(); return;
 		case Qt::Key_Escape: Q_EMIT cancelRequested(); return;
@@ -349,7 +360,7 @@ void BreadboardGridView::arriveAtPart(ItemBase * part, const QModelIndex & index
 //////////////////////////////////////////////
 
 BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * undoStack, QWidget * parent)
-	: QWidget(parent), m_sketch(sketch), m_undoStack(undoStack)
+	: QWidget(parent), m_sketch(sketch), m_reader(sketch), m_undoStack(undoStack)
 {
 	m_model = new BreadboardGridModel(this);
 
@@ -416,6 +427,10 @@ BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * und
 	connect(m_view, &BreadboardGridView::reportRequested, this, &BreadboardGridPanel::showReport);
 	connect(m_view, &BreadboardGridView::stepRequested, this, &BreadboardGridPanel::goToStep);
 	connect(m_view, &BreadboardGridView::editRequested, this, &BreadboardGridPanel::editPart);
+	connect(m_view, &BreadboardGridView::simulatorRequested, this, &BreadboardGridPanel::toggleSimulator);
+	connect(m_view, &BreadboardGridView::resultsRequested, this, [this]() { showMessage(m_reader.summary()); });
+	connect(m_view, &BreadboardGridView::readingRequested, this, &BreadboardGridPanel::showReading);
+	connect(m_view, &BreadboardGridView::useRequested, this, &BreadboardGridPanel::usePart);
 	connect(m_view, &BreadboardGridView::confirmRequested, this, [this]() {
 		if (isHolding()) confirm();
 		else if (isWiring()) wireHere();
@@ -1206,28 +1221,124 @@ void BreadboardGridPanel::goToStep(int direction)
 	showMessage(tr("Step %1 of %2. %3").arg(m_step + 1).arg(steps.count()).arg(step.text));
 }
 
+ItemBase * BreadboardGridPanel::currentPart() const
+{
+	if (!m_parts->hasFocus()) {
+		const QList<ItemBase *> parts = m_model->partsAt(m_view->currentIndex());
+		return parts.isEmpty() ? nullptr : parts.first();
+	}
+	QTreeWidgetItem * item = m_parts->currentItem();
+	if (item != nullptr && item->parent() != nullptr) item = item->parent();
+	return item == nullptr ? nullptr : qobject_cast<ItemBase *>(item->data(0, Qt::UserRole).value<QPointer<QObject>>().data());
+}
+
+void BreadboardGridPanel::selectOnly(ItemBase * part)
+{
+	m_sketch->scene()->clearSelection();
+	m_sketch->selectItemForCommand(part->id(), true, true, true);
+}
+
 void BreadboardGridPanel::editPart()
 {
 	if (m_sketch == nullptr || !checkFree()) return;
-	ItemBase * part = nullptr;
-	if (m_parts->hasFocus()) {
-		QTreeWidgetItem * item = m_parts->currentItem();
-		if (item != nullptr && item->parent() != nullptr) item = item->parent();
-		if (item != nullptr) part = qobject_cast<ItemBase *>(item->data(0, Qt::UserRole).value<QPointer<QObject>>().data());
-	}
-	else {
-		const QList<ItemBase *> parts = m_model->partsAt(m_view->currentIndex());
-		if (!parts.isEmpty()) part = parts.first();
-	}
+	ItemBase * part = currentPart();
 	if (part == nullptr) {
 		showMessage(tr("There is no part in this hole"));
 		return;
 	}
-	m_sketch->scene()->clearSelection();
-	m_sketch->selectItemForCommand(part->id(), true, true, true);
+	selectOnly(part);
 	QStringList fields;
 	Q_FOREACH (const QString & key, part->modelPart()->displayKeys()) fields << ItemBase::translatePropertyName(key);
 	Q_EMIT editPartRequested(tr("%1, %2", "part label, part title").arg(BreadboardGridModel::partName(part), part->title()), fields);
+}
+
+void BreadboardGridPanel::setSimulator(Simulator * simulator)
+{
+	m_simulator = simulator;
+	m_reader.setSimulator(simulator);
+	if (simulator == nullptr) return;
+	connect(simulator, &Simulator::simulationStartedOrStopped, this, [this](bool running) {
+		m_reader.forget();
+		m_justStarted = running;
+		m_justUsed = false;
+		if (!running && isVisible()) showMessage(tr("Simulator stopped"));
+	});
+	connect(simulator, &Simulator::resultsShown, this, &BreadboardGridPanel::showResults);
+}
+
+void BreadboardGridPanel::toggleSimulator()
+{
+	if (m_simulator == nullptr || !checkFree()) return;
+	if (m_simulator->isSimulating()) m_simulator->stopSimulation();
+	else if (!m_simulator->isEnabled()) showMessage(tr("The simulator is turned off in Fritzing's settings"));
+	else m_simulator->startSimulation();
+}
+
+void BreadboardGridPanel::showResults()
+{
+	SimulatorReader::Light light = SimulatorReader::NoChange;
+	const QStringList changes = m_reader.changes(light);
+	const bool started = m_justStarted, used = m_justUsed;
+	m_justStarted = m_justUsed = false;
+	if (!isVisible()) return;		// only for people who use the grid
+	if (light != SimulatorReader::NoChange && QSettings().value(TonesSetting, true).toBool()) {
+		Accessibility::playTone(light == SimulatorReader::WentOn);
+	}
+	if (started) showMessage(tr("Simulator running. %1").arg(m_reader.summary()));
+	else if (!changes.isEmpty()) showMessage(changes.join(". ") + "." + (used && changes.count() == 1 ? " " + tr("Nothing else changed.") : QString()));
+	else if (used) showMessage(tr("Nothing changed"));
+}
+
+void BreadboardGridPanel::showReading()
+{
+	ConnectorItem * connector = currentConnector();
+	showMessage(m_reader.reading(connector, connector == nullptr ? QString() : m_model->connectorName(connector), currentPart()));
+}
+
+void BreadboardGridPanel::usePart()
+{
+	if (m_sketch == nullptr || !checkFree()) return;
+	auto isKnob = [](ItemBase * part) { return !part->getProperty(KnobStatus).isEmpty(); };
+	auto isUsable = [isKnob](ItemBase * part) { return part != nullptr && (isKnob(part) || !part->getProperty(SwitchStatus).isEmpty()); };
+	ItemBase * part = currentPart();
+	if (!isUsable(part)) {
+		// with only one in the sketch, it can be used from anywhere
+		QList<ItemBase *> usable;
+		Q_FOREACH (ItemBase * other, CircuitText::parts(m_sketch)) if (isUsable(other)) usable << other;
+		if (usable.count() != 1) {
+			showMessage(usable.isEmpty() ? tr("This sketch has no button, switch or potentiometer that can be used")
+										 : tr("Go to a button, switch or potentiometer first, then press U"));
+			return;
+		}
+		part = usable.first();
+	}
+
+	const QString name = BreadboardGridModel::partName(part);
+	const bool running = m_reader.isRunning();
+	if (isKnob(part)) {
+		const QString before = part->getProperty(KnobStatus);
+		QString digits = before;
+		digits.remove('%');
+		const QPointer<ItemBase> pointer(part);
+		bool ok = false;
+		const int percent = QInputDialog::getInt(this, tr("Turn %1").arg(name), tr("Position of %1, 0 to 100 percent:").arg(name), qRound(digits.trimmed().toDouble()), 0, 100, 10, &ok);
+		m_view->setFocus(Qt::OtherFocusReason);
+		if (!ok || pointer.isNull()) return;
+		const QString after = QString("%1%").arg(percent);
+		if (after == before) return;
+		m_justUsed = running;
+		m_sketch->setProp(part, KnobStatus, ItemBase::translatePropertyName(KnobStatus), before, after, true);
+		if (!running) showMessage(tr("%1 is at %2 percent. Press X to run the simulator.").arg(name).arg(percent));
+		return;
+	}
+	const bool press = part->getProperty(SwitchStatus).compare(SwitchReleased, Qt::CaseInsensitive) == 0;
+	selectOnly(part);
+	m_justUsed = running;
+	Q_EMIT swapPartRequested(SwitchStatus, press ? SwitchPressed : SwitchReleased);
+	if (m_undoStack != nullptr && m_undoStack->index() > 0) {
+		m_deleteNames.insert(m_undoStack->command(m_undoStack->index() - 1), press ? tr("press %1").arg(name) : tr("release %1").arg(name));
+	}
+	if (!running) showMessage((press ? tr("%1 is pressed. Press X to run the simulator.") : tr("%1 is released. Press X to run the simulator.")).arg(name));
 }
 
 void BreadboardGridPanel::deleteHere()
@@ -1322,6 +1433,21 @@ void BreadboardGridPanel::showMenu()
 	add(tr("Circui&t report..."), tr("T"), later([this]() { showReport(); }));
 	add(tr("Next build &step"), tr("S"), later([this]() { goToStep(1); }));
 	add(tr("&Build instructions..."), QString(), later([this]() { showInstructions(); }));
+	if (m_simulator != nullptr) {
+		menu.addSeparator();
+		const bool running = m_simulator->isSimulating();
+		add(running ? tr("Stop the simulator") : tr("Run the simulator"), tr("X"), later([this]() { toggleSimulator(); }));
+		if (running) {
+			add(tr("What the circuit is doing"), tr("Q"), later([this]() { showMessage(m_reader.summary()); }));
+			add(tr("Voltage and current here"), tr("V"), later([this]() { showReading(); }));
+		}
+		add(tr("Press or turn"), tr("U"), later([this]() { usePart(); }));
+		QAction * tones = menu.addAction(tr("Tones when LEDs turn on and off"));
+		tones->setCheckable(true);
+		tones->setChecked(QSettings().value(TonesSetting, true).toBool());
+		connect(tones, &QAction::triggered, this, [](bool on) { QSettings().setValue(TonesSetting, on); });
+		menu.addSeparator();
+	}
 	add(tr("&Go to hole..."), QKeySequence(Qt::CTRL | Qt::Key_G).toString(QKeySequence::NativeText), later([this]() { m_view->goToHole(); }));
 	menu.setActiveAction(menu.actions().first());
 	menu.exec(m_view->viewport()->mapToGlobal(m_view->visualRect(index).bottomLeft()));
@@ -1340,8 +1466,12 @@ void BreadboardGridPanel::undoIndexChanged(int index)
 	const bool sameCount = m_undoStack != nullptr && m_undoStack->count() == m_undoCount;
 	m_undoIndex = index;
 	m_undoCount = (m_undoStack != nullptr) ? m_undoStack->count() : 0;
+	// after an undo, a new command can take the place of the one undone
+	const bool isUndo = sameCount && index < before;
+	const bool isRedo = sameCount && index > before && m_nextRedo != nullptr && m_undoStack->command(before) == m_nextRedo;
+	m_nextRedo = (m_undoStack != nullptr && index < m_undoCount) ? m_undoStack->command(index) : nullptr;
 	// a new command may have the address of one that was thrown away
-	if (!sameCount && m_undoStack != nullptr && index > 0) m_deleteNames.remove(m_undoStack->command(index - 1));
+	if (!isUndo && !isRedo && m_undoStack != nullptr && index > 0) m_deleteNames.remove(m_undoStack->command(index - 1));
 	if (m_changing || m_undoStack == nullptr || !isVisible()) return;
 
 	// what is being held may no longer fit the sketch
@@ -1351,8 +1481,8 @@ void BreadboardGridPanel::undoIndexChanged(int index)
 	if (wasHolding) stopHolding();
 
 	QString message;
-	if (sameCount && index < before) message = tr("Undone: %1").arg(commandName(index));
-	else if (sameCount && index > before) message = tr("Redone: %1").arg(commandName(index - 1));
+	if (isUndo) message = tr("Undone: %1").arg(commandName(index));
+	else if (isRedo) message = tr("Redone: %1").arg(commandName(index - 1));
 	else if (wasHolding) message = tr("The sketch changed, so the part you were holding was put back");
 	if (wasWiring) message = tr("%1. The wire you were drawing was cancelled").arg(message.isEmpty() ? tr("The sketch changed") : message);
 	if (message.isEmpty() || !(m_view->hasFocus() || m_parts->hasFocus())) return;
@@ -1375,11 +1505,13 @@ bool BreadboardGridPanel::eventFilter(QObject * object, QEvent * event)
 			return true;
 		}
 		const int key = keyEvent->key();
-		if (keyEvent->modifiers() == Qt::NoModifier && (key == Qt::Key_W || key == Qt::Key_E || (isWiring() && (key == Qt::Key_K || key == Qt::Key_Escape)))) {
+		if (keyEvent->modifiers() == Qt::NoModifier && (key == Qt::Key_W || key == Qt::Key_E || key == Qt::Key_V || key == Qt::Key_U || (isWiring() && (key == Qt::Key_K || key == Qt::Key_Escape)))) {
 			event->accept();
 			if (event->type() == QEvent::ShortcutOverride) return true;
 			if (key == Qt::Key_W) wireHere();
 			else if (key == Qt::Key_E) editPart();
+			else if (key == Qt::Key_V) showReading();
+			else if (key == Qt::Key_U) usePart();
 			else if (key == Qt::Key_K) chooseColor();
 			else {
 				stopWiring();

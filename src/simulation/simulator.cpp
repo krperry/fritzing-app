@@ -466,6 +466,7 @@ void Simulator::simulate() {
 
 	//The spice simulation has finished, iterate over each part being simulated and update it (if it is necessary).
 	updateParts(m_itemBases, 0);
+	emit resultsShown();
 
 	//If this a transitory simulation, set the timer for the animation
 	if (doTransientSimulation) {
@@ -552,6 +553,7 @@ void Simulator::showSimulationResults() {
 	QString simMessage = QString::number(simTime, 'f', 3) + " s";
 	m_breadboardGraphicsView->setSimulatorMessage(simMessage);
 	m_schematicGraphicsView->setSimulatorMessage(simMessage);
+	emit resultsShown();
 
 	if (m_currSimStep >= m_simNumberOfSteps) {
 		m_showResultsTimer->stop();
@@ -579,6 +581,8 @@ void Simulator::showSimulationResults() {
  * @param[in] time The simulation time to be used for getting the voltages and currents
  */
 void Simulator::updateParts(QList<QPointer<ItemBase>> itemBases, int timeStep) {
+	m_results.clear();
+	m_resultsStep = timeStep;
 	foreach (QPointer<ItemBase> partPtr, itemBases){
 		// Schematic part may have been deleted mid-simulation (e.g. swap on
 		// pulse-generator curve change, switch toggle). QPointer auto-nulls.
@@ -594,6 +598,9 @@ void Simulator::updateParts(QList<QPointer<ItemBase>> itemBases, int timeStep) {
 			DebugDialog::stream() << "-----------------------------------" ;
 			DebugDialog::stream() << "Instance Title: " << part->instanceTitle().toStdString();
 		}
+
+		m_results[part->id()].simulated = true;
+		m_results[part->id()].current = currentForReading(timeStep, part);
 
 		QString family = part->family().toLower();
 
@@ -647,6 +654,7 @@ void Simulator::updateParts(QList<QPointer<ItemBase>> itemBases, int timeStep) {
  * @param[in] part Part where the smoke is going to be placed
  */
 void Simulator::drawSmoke(ItemBase* part) {
+	m_results[part->id()].overloaded = true;
 	QGraphicsSvgItem * bbSmoke = new QGraphicsSvgItem(":resources/images/smoke.svg", m_sch2bbItemHash.value(part));
 	QGraphicsSvgItem * schSmoke = new QGraphicsSvgItem(":resources/images/smoke.svg", part);
 	if (!bbSmoke || !schSmoke) return;
@@ -771,6 +779,7 @@ void Simulator::updateLabPowerSupplyScreen(ItemBase * labPowerSupply, double vol
  * @param[in] msg The message to be displayed
  */
 void Simulator::updateMultimeterScreen(ItemBase * multimeter, QString msg){
+	m_results[multimeter->id()].screen = msg;
 	//The '.' does not occupy a position in the screen (is printed with the previous number)
 	//So, do not take them into account to fill with spaces
 	QString aux = QString(msg);
@@ -1005,7 +1014,7 @@ double Simulator::getPower(unsigned long timeStep, ItemBase* part, QString subpa
  * @param[in] subpartName The name of the subpart. Leave it empty if there is only one spice line for the device. Otherwise, give the suffix of the subpart.
  * @returns the current that a part is consuming/producing.
  */
-double Simulator::getCurrent(unsigned long timeStep, ItemBase* part, QString subpartName) {
+double Simulator::getCurrent(unsigned long timeStep, ItemBase* part, QString subpartName, double defaultValue) {
 	QString instanceStr = part->instanceTitle().toLower();
 	instanceStr.append(subpartName.toLower());
 
@@ -1052,7 +1061,41 @@ double Simulator::getCurrent(unsigned long timeStep, ItemBase* part, QString sub
 		break;
 
 	}
-	return getVectorValueOrDefault(timeStep, instanceStr.toStdString(), 0.0);
+	return getVectorValueOrDefault(timeStep, instanceStr.toStdString(), defaultValue);
+}
+
+/**
+ * The current through a part, or NaN if ngspice does not report one. Unlike
+ * getCurrent it never throws, as parts of any kind are asked.
+ */
+double Simulator::currentForReading(unsigned long timeStep, ItemBase * part) {
+	const double none = std::numeric_limits<double>::quiet_NaN();
+	if (part->spice().indexOf("{instanceTitle}") <= 0) return none;
+	try {
+		if (!part->getProperty("rgb").isEmpty()) {
+			return std::max({getCurrent(timeStep, part, "R"), getCurrent(timeStep, part, "G"), getCurrent(timeStep, part, "B")});
+		}
+		return getCurrent(timeStep, part, "", none);
+	}
+	catch (...) {
+		return none;
+	}
+}
+
+bool Simulator::voltageAt(long itemID, const QString & connectorID, double & volts) {
+	if (!m_simulator || !m_simulating) return false;
+	for (const QPointer<ItemBase> & part : m_itemBases) {
+		if (part.isNull() || part->id() != itemID) continue;
+		foreach (ConnectorItem * connector, part->cachedConnectorItems()) {
+			if (connector->connectorSharedID() != connectorID) continue;
+			const int net = m_connector2netHash.value(connector, -1);
+			if (net < 0) return false;
+			const double none = std::numeric_limits<double>::quiet_NaN();
+			volts = (net == 0) ? 0.0 : getVectorValueOrDefault(m_resultsStep, QString("v(%1)").arg(net).toStdString(), none);
+			return !std::isnan(volts);
+		}
+	}
+	return false;
 }
 
 /**
@@ -1518,6 +1561,7 @@ void Simulator::updateDcMotor(unsigned long timeStep, ItemBase * part) {
 	}
 	if (abs(v) >= minV) {
 		DebugDialog::stream() << "motor rotates ";
+		m_results[part->id()].turning = v > 0 ? 1 : -1;
 		QGraphicsSvgItem * bbRotate;
 		QGraphicsSvgItem * schRotate;
 		QString image;
@@ -1596,6 +1640,7 @@ void Simulator::updateMultimeter(unsigned long timeStep, ItemBase * part) {
 		if(comProbe->connectedToWires() && vProbe->connectedToWires()) {
 			DebugDialog::stream() << "Multimeter (v_dc) connected with two terminals. ";
 			double v = calculateVoltage(timeStep, vProbe, comProbe);
+			m_results[part->id()].reading = v;
 			updateMultimeterScreen(part, create7SegmentNumber(v));
 		}
 		return;
@@ -1606,6 +1651,7 @@ void Simulator::updateMultimeter(unsigned long timeStep, ItemBase * part) {
 			updateMultimeterScreen(part, "ERR");
 			return;
 		}
+		m_results[part->id()].reading = getCurrent(timeStep, part);
 		updateMultimeterScreen(part, create7SegmentNumber(getCurrent(timeStep, part)));
 		return;
 	} else if (variant.compare("ohmmeter") == 0) {
@@ -1619,6 +1665,7 @@ void Simulator::updateMultimeter(unsigned long timeStep, ItemBase * part) {
 		double a = getCurrent(timeStep, part);
 		double r = abs(v/a);
 		DebugDialog::stream() << "Ohmmeter: Volt: " << v <<", Curr: " << a <<", Ohm: " << r;
+		m_results[part->id()].reading = r;
 		updateMultimeterScreen(part, create7SegmentNumber(r));
 		return;
 	}

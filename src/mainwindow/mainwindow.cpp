@@ -46,6 +46,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <quazip/quazipfile.h>
 
 #include "mainwindow.h"
+#include "accessibility/breadboardgridpanel.h"
 #include "../debugdialog.h"
 #include "../infoview/htmlinfoview.h"
 #include "../waitpushundostack.h"
@@ -3059,7 +3060,9 @@ long MainWindow::swapSelectedAuxAux(ItemBase * itemBase, const QString & moduleI
 	// TODO:  z-order?
 
 	// Otherwise focus will be on the zoom slider (next in tab order after the deleted package combo box) and ctrl-z won't work.
-	this->setFocus();
+	// The breadboard grid keeps the focus, as it handles ctrl-z itself.
+	QWidget * focused = QApplication::focusWidget();
+	if (m_breadboardGridPanel == nullptr || focused == nullptr || !m_breadboardGridPanel->isAncestorOf(focused)) this->setFocus();
 	return newID;
 }
 

@@ -61,6 +61,15 @@ The grid can now change the sketch. These keys only work inside it:
 - **S and Shift+S:** next and previous step for building the circuit by hand.
 - **E:** select the part at this hole and go to its main value in the
   Inspector. It also works in the Parts and pins list.
+- **X:** run or stop the simulator, the same as the Simulate button.
+- **Q:** what every part is doing while the simulator runs.
+- **V:** the voltage at this hole, and the current through the part in it. It
+  also works in the Parts and pins list.
+- **U:** press or release a button or switch, or turn a potentiometer. It is
+  the same as changing "switch status" or "knob status" in the Inspector.
+- **While the simulator runs** and the grid is open, changes are spoken, and a
+  short tone plays when an LED turns on (high) or off (low). The tones can be
+  turned off in the grid's Enter menu. With the grid closed there is no sound.
 - **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.
 
 On boards drawn with colored lines beside the power rails, the grid says "Red"
