@@ -97,6 +97,8 @@ HashPopulateWidget::HashPopulateWidget(const QString & title, const QHash<QStrin
 		name->setMinimumWidth(160);   // wide enough for names like "maximum resistance"
 		auto *value = new HashLineEdit(initValues[keys[i]],false,this);
 		if (m_keysOnly) value->hide();
+		name->setAccessibleName(QObject::tr("Property name"));
+		value->setAccessibleName(QObject::tr("Value of %1").arg(keys[i]));
 
 		int ix = layout->rowCount();
 
@@ -119,6 +121,7 @@ HashPopulateWidget::HashPopulateWidget(const QString & title, const QHash<QStrin
 
 HashRemoveButton *HashPopulateWidget::createRemoveButton(HashLineEdit* label, HashLineEdit* value) {
 	auto *button = new HashRemoveButton(label, value, this);
+	button->setAccessibleName(QObject::tr("Remove property %1").arg(label->text()));
 	connect(button, SIGNAL(clicked(HashRemoveButton*)), this, SLOT(removeRow(HashRemoveButton*)));
 	return button;
 }
@@ -176,6 +179,8 @@ void HashPopulateWidget::addRow(QGridLayout *layout) {
 	layout->addWidget(m_lastValue,ix,1,1,2);
 	connect(m_lastValue,SIGNAL(editingFinished()),this,SLOT(lastRowEditionCompleted()));
 	if (m_keysOnly) m_lastValue->hide();
+	m_lastLabel->setAccessibleName(QObject::tr("New property name"));
+	m_lastValue->setAccessibleName(QObject::tr("New property value"));
 
 	Q_EMIT editionStarted();
 }

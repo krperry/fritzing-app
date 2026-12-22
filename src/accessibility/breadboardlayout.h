@@ -43,16 +43,22 @@ public:
 		QString bus;
 	};
 
+	enum class Sign { None, Minus, Plus };		// blue and red lines beside the rails
 	enum class Section { UpperRails, UpperHalf, LowerHalf, LowerRails, Main };
 
 	struct Row {
 		QString letter;
 		bool rail = false;
 		Section section = Section::Main;
+		Sign sign = Sign::None;
 		QVector<int> holes;		// index into the hole list by column, -1 where there is no hole
 	};
 
 	void build(const QList<Hole> & holes);
+
+	// For drawings with a blue line above and a red line below each pair of
+	// rails. Goes by position, as boards differ in which letter is on top.
+	void markRails();
 
 	int rowCount() const { return m_rows.count(); }
 	int columnCount() const { return m_columnCount; }

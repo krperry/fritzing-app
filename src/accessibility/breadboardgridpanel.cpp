@@ -22,19 +22,27 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "announce.h"
 #include "breadboardgridmodel.h"
+#include "partchooserdialog.h"
 #include "connectors/connectoritem.h"
 #include "items/paletteitem.h"
 #include "model/modelpart.h"
 #include "sketch/sketchwidget.h"
 
+#include <QAbstractButton>
+#include <QApplication>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QPlainTextEdit>
+#include <QSet>
+#include <QTransform>
 #include <QTreeWidget>
+
+#include <algorithm>
 #include <QUndoStack>
 #include <QVBoxLayout>
 
@@ -42,6 +50,9 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 static constexpr int CellWidth = 46;
 static constexpr int DetailsHeight = 90;
+static constexpr int MaxPinsSpoken = 4;
+static constexpr double SamePosition = 1;		// scene units
+static constexpr int DeleteDelay = 250;		// ms, longer than the undo stack takes to delete
 
 BreadboardGridView::BreadboardGridView(QWidget * parent) : QTableView(parent)
 {
@@ -52,6 +63,7 @@ BreadboardGridView::BreadboardGridView(QWidget * parent) : QTableView(parent)
 	setTabKeyNavigation(false);			// Tab leaves the grid
 	setCornerButtonEnabled(false);
 	horizontalHeader()->setDefaultSectionSize(CellWidth);
+	if (auto * corner = findChild<QAbstractButton *>()) corner->setAccessibleName(tr("Select all holes"));
 }
 
 BreadboardGridModel * BreadboardGridView::grid() const
@@ -68,7 +80,7 @@ bool BreadboardGridView::event(QEvent * event)
 		// someone using the grid cannot see. Keep them away from it.
 		if (plain || keyEvent->matches(QKeySequence::Cut) || keyEvent->matches(QKeySequence::Delete)) {
 			switch (keyEvent->key()) {
-			case Qt::Key_F1: case Qt::Key_F6: case Qt::Key_Escape:
+			case Qt::Key_F1: case Qt::Key_F6:
 				break;
 			default:
 				event->accept();
@@ -100,6 +112,7 @@ void BreadboardGridView::keyPressEvent(QKeyEvent * event)
 	if (grid() == nullptr) return;
 	if (grid()->rowCount() == 0) {
 		if (event->key() == Qt::Key_L) Q_EMIT partsListRequested();
+		else if (event->key() == Qt::Key_P) Q_EMIT placeRequested();
 		else if (event->key() < Qt::Key_Shift || event->key() > Qt::Key_ScrollLock) {
 			Q_EMIT messageReady(tr("This sketch has no breadboard"));
 		}
@@ -117,7 +130,7 @@ void BreadboardGridView::keyPressEvent(QKeyEvent * event)
 		case Qt::Key_D:
 		case Qt::Key_V:
 		case Qt::Key_X:
-			Q_EMIT messageReady(tr("Nothing was changed. The grid is for reading only so far."));
+			Q_EMIT messageReady(tr("Nothing was changed. Cut, paste and duplicate do not work in the grid."));
 			return;
 		default: break;
 		}
@@ -137,10 +150,16 @@ void BreadboardGridView::keyPressEvent(QKeyEvent * event)
 		case Qt::Key_C: Q_EMIT messageReady(grid()->connections(currentIndex())); return;
 		case Qt::Key_L: Q_EMIT partsListRequested(); return;
 		case Qt::Key_N: goToPart(modifiers == Qt::ShiftModifier ? -1 : 1); return;
+		case Qt::Key_P: Q_EMIT placeRequested(); return;
+		case Qt::Key_M: Q_EMIT moveRequested(); return;
+		case Qt::Key_R: Q_EMIT rotateRequested(); return;
+		case Qt::Key_B: Q_EMIT bendLegsRequested(); return;
+		case Qt::Key_O: Q_EMIT besideRequested(); return;
+		case Qt::Key_Return:
+		case Qt::Key_Enter: Q_EMIT confirmRequested(); return;
+		case Qt::Key_Escape: Q_EMIT cancelRequested(); return;
 		case Qt::Key_Delete:
-		case Qt::Key_Backspace:
-			Q_EMIT messageReady(tr("Nothing was changed. The grid is for reading only so far."));
-			return;
+		case Qt::Key_Backspace: Q_EMIT deleteRequested(); return;
 		default: break;
 		}
 		// do not let letters start a search through the cells
@@ -165,6 +184,11 @@ void BreadboardGridView::currentChanged(const QModelIndex & current, const QMode
 		const BreadboardLayout & layout = grid()->layout();
 		if (!previous.isValid() || layout.row(previous.row()).section != layout.row(current.row()).section) {
 			prefix << layout.sectionName(current.row());
+		}
+		if (!previous.isValid() || previous.row() != current.row()) {
+			const BreadboardLayout::Sign sign = layout.row(current.row()).sign;
+			if (sign == BreadboardLayout::Sign::Plus) prefix << tr("Red");
+			if (sign == BreadboardLayout::Sign::Minus) prefix << tr("Black");
 		}
 		grid()->setSpokenPrefix(current, prefix.join(". "));
 	}
@@ -314,7 +338,7 @@ void BreadboardGridView::arriveAtPart(ItemBase * part, const QModelIndex & index
 //////////////////////////////////////////////
 
 BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * undoStack, QWidget * parent)
-	: QWidget(parent), m_sketch(sketch)
+	: QWidget(parent), m_sketch(sketch), m_undoStack(undoStack)
 {
 	m_model = new BreadboardGridModel(this);
 
@@ -353,7 +377,9 @@ BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * und
 	m_refreshTimer.setInterval(0);
 	connect(&m_refreshTimer, &QTimer::timeout, this, [this]() { if (isVisible()) refresh(); });
 	if (undoStack != nullptr) {
-		connect(undoStack, &QUndoStack::indexChanged, this, [this]() { m_refreshTimer.start(); });
+		m_undoIndex = undoStack->index();
+		m_undoCount = undoStack->count();
+		connect(undoStack, &QUndoStack::indexChanged, this, &BreadboardGridPanel::undoIndexChanged);
 	}
 
 	connect(m_view, &BreadboardGridView::gotFocus, this, &BreadboardGridPanel::refresh);
@@ -368,6 +394,17 @@ BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * und
 		if (m_parts->currentItem() == nullptr) m_parts->setCurrentItem(m_parts->topLevelItem(0));
 		m_parts->setFocus(Qt::OtherFocusReason);
 	});
+	connect(m_view, &BreadboardGridView::placeRequested, this, &BreadboardGridPanel::choosePart);
+	connect(m_view, &BreadboardGridView::moveRequested, this, [this]() { pickUp(0); });
+	connect(m_view, &BreadboardGridView::rotateRequested, this, [this]() { isHolding() ? turn() : pickUp(1); });
+	connect(m_view, &BreadboardGridView::deleteRequested, this, &BreadboardGridPanel::deleteHere);
+	connect(m_view, &BreadboardGridView::bendLegsRequested, this, &BreadboardGridPanel::startBendingLegs);
+	connect(m_view, &BreadboardGridView::besideRequested, this, &BreadboardGridPanel::putBeside);
+	connect(m_view, &BreadboardGridView::confirmRequested, this, [this]() { isHolding() ? confirm() : showMenu(); });
+	connect(m_view, &BreadboardGridView::cancelRequested, this, [this]() {
+		if (isHolding()) cancelHolding(tr("Cancelled. Nothing was changed."));
+	});
+	m_parts->installEventFilter(this);
 	connect(m_parts, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem * item, int) { activatePart(item); });
 	connect(m_boardBox, &QComboBox::currentIndexChanged, this, [this](int i) {
 		if (i < 0 || i >= m_boards.count() || m_boards.at(i) == m_model->breadboard()) return;
@@ -396,6 +433,7 @@ void BreadboardGridPanel::showEvent(QShowEvent * event)
 
 void BreadboardGridPanel::hideEvent(QHideEvent * event)
 {
+	if (isHolding()) stopHolding();
 	if (m_sketch != nullptr) m_sketch->setKeyboardCursor(nullptr);
 	QWidget::hideEvent(event);
 }
@@ -465,7 +503,7 @@ void BreadboardGridPanel::updateParts()
 	QList<ItemBase *> parts;
 	Q_FOREACH (QGraphicsItem * item, m_sketch->scene()->items()) {
 		auto * part = dynamic_cast<PaletteItem *>(item);
-		if (part == nullptr || !part->isEverVisible() || part->cachedConnectorItems().isEmpty()) continue;
+		if (part == nullptr || !part->isEverVisible() || BreadboardGridModel::pinsInOrder(part).isEmpty()) continue;
 		if (part->itemType() == ModelPart::Breadboard || part->itemType() == ModelPart::Symbol) continue;
 		parts.append(part);
 	}
@@ -476,10 +514,11 @@ void BreadboardGridPanel::updateParts()
 
 	struct Pin { QString text; ConnectorItem * connector; };
 	QList<QPair<QString, QList<Pin>>> contents;
+	QList<ItemBase *> owners = parts;
 	QStringList signature;
 	Q_FOREACH (ItemBase * part, parts) {
 		QList<Pin> pins;
-		Q_FOREACH (ConnectorItem * connector, part->cachedConnectorItems()) {
+		Q_FOREACH (ConnectorItem * connector, BreadboardGridModel::pinsInOrder(part)) {
 			const QStringList attached = m_model->attachments(connector);
 			pins.append({tr("%1: %2", "pin name, what it is connected to")
 						 .arg(BreadboardGridModel::pinName(connector), attached.isEmpty() ? tr("not connected") : attached.join(", ")), connector});
@@ -496,6 +535,7 @@ void BreadboardGridPanel::updateParts()
 	m_parts->clear();
 	for (const auto & part : contents) {
 		auto * item = new QTreeWidgetItem(m_parts, QStringList(part.first));
+		item->setData(0, Qt::UserRole, QVariant::fromValue(QPointer<QObject>(owners.takeFirst())));
 		for (const Pin & pin : part.second) {
 			auto * child = new QTreeWidgetItem(item, QStringList(pin.text));
 			child->setData(0, Qt::UserRole, QVariant::fromValue(QPointer<QObject>(pin.connector)));
@@ -525,7 +565,8 @@ void BreadboardGridPanel::activatePart(QTreeWidgetItem * item)
 
 void BreadboardGridPanel::showHole(const QModelIndex & index)
 {
-	m_details->setPlainText(m_model->details(index));
+	m_details->setPlainText(isHolding() ? describeHeld(index) : m_model->details(index));
+	updatePreview();
 	if (m_sketch != nullptr) m_sketch->setKeyboardCursor(isVisible() ? m_model->connectorAt(index) : nullptr);
 }
 
@@ -534,4 +575,530 @@ void BreadboardGridPanel::showMessage(const QString & message)
 	m_details->setPlainText(message);
 	QWidget * source = m_parts->hasFocus() ? static_cast<QWidget *>(m_parts) : m_view;
 	Accessibility::announce(source, message);
+}
+
+//////////////////////////////////////////////
+// placing, moving and deleting
+
+bool BreadboardGridPanel::isHolding() const
+{
+	return m_heldModel != nullptr || m_heldItem != nullptr;
+}
+
+bool BreadboardGridPanel::checkFree()
+{
+	if (!isHolding()) return true;
+	showMessage(tr("You are holding %1. Press Enter to put it down, or Escape to cancel.").arg(m_held.title));
+	return false;
+}
+
+QString BreadboardGridPanel::heldPinName(const HeldPin & pin) const
+{
+	bool isNumber = false;
+	pin.name.toInt(&isNumber);
+	return isNumber ? tr("pin %1").arg(pin.name) : pin.name;
+}
+
+void BreadboardGridPanel::choosePart()
+{
+	if (!checkFree() || m_sketch == nullptr) return;
+
+	PartChooserDialog dialog(m_sketch, this);
+	const bool chosen = dialog.exec() == QDialog::Accepted && dialog.chosenPart() != nullptr;
+	m_view->setFocus(Qt::OtherFocusReason);
+	if (!chosen) return;
+
+	HeldPart part;
+	if (!m_sketch->measurePart(dialog.chosenPart(), part)) {
+		showMessage(tr("This part cannot be used on the breadboard"));
+		return;
+	}
+	m_heldModel = dialog.chosenPart();
+	m_held = part;
+
+	bool plugs = false;
+	Q_FOREACH (const HeldPin & pin, part.pins) plugs = plugs || pin.plugs;
+	if (!plugs || part.isBreadboard || m_model->rowCount() == 0) {
+		// there is nothing to plug in, or nothing to plug it into
+		putBeside();
+		return;
+	}
+	startHolding(part, QString());
+}
+
+void BreadboardGridPanel::pickUp(int quarterTurns)
+{
+	if (!checkFree() || m_sketch == nullptr) return;
+
+	const QModelIndex index = m_view->currentIndex();
+	const QList<ItemBase *> parts = m_model->partsAt(index);
+	if (parts.isEmpty()) {
+		showMessage(tr("There is no part in this hole"));
+		return;
+	}
+	ItemBase * part = parts.first();
+	if (part->moveLock()) {
+		showMessage(tr("%1 is locked").arg(BreadboardGridModel::partName(part)));
+		return;
+	}
+
+	QString pinID;
+	for (const QPointer<ConnectorItem> & other : m_model->connectorAt(index)->connectedToItems()) {
+		if (other != nullptr && other->attachedTo() != nullptr && other->attachedTo()->layerKinChief() == part) pinID = other->connectorSharedID();
+	}
+	HeldPart held = m_sketch->measurePart(part);
+	held.title = BreadboardGridModel::partName(part);
+	m_heldItem = part;
+	m_quarterTurns = quarterTurns;
+	startHolding(held, pinID);
+}
+
+void BreadboardGridPanel::startHolding(const HeldPart & part, const QString & anchorID)
+{
+	m_held = part;
+	m_anchor = -1;
+	for (int i = 0; i < part.pins.count(); i++) {
+		const HeldPin & pin = part.pins.at(i);
+		if (!pin.plugs) continue;
+		if (pin.id == anchorID) {
+			m_anchor = i;
+			break;
+		}
+		// a new part goes to the right of the chosen hole, and a chip goes
+		// above it, across the centre gap
+		if (m_anchor >= 0) {
+			const QPointF best = part.pins.at(m_anchor).pos;
+			const bool level = qAbs(pin.pos.x() - best.x()) < SamePosition;
+			if (level ? pin.pos.y() <= best.y() : pin.pos.x() > best.x()) continue;
+		}
+		m_anchor = i;
+	}
+	m_bendingLeg = -1;
+	m_legHoles.clear();
+	m_warned.clear();
+	m_model->setDescriber([this](const QModelIndex & index) { return describeHeld(index); });
+	updatePreview();
+	QString message = tr("Holding %1. %2").arg(m_held.title, describeHeld(m_view->currentIndex()));
+	const QList<Landing> pins = landings(m_view->currentIndex());
+	const bool misses = std::any_of(pins.begin(), pins.end(), [](const Landing & landing) { return landing.hole == nullptr; });
+	if (!m_keysExplained) {
+		m_keysExplained = true;
+		message += tr(". Arrow keys move it, R turns it, Enter puts it down and Escape cancels. B chooses a hole for each leg that bends, and O puts a new part beside the breadboard.");
+	}
+	else if (misses && m_heldModel != nullptr) {
+		message += tr(". Press O to put it beside the breadboard instead.");
+	}
+	showMessage(message);
+}
+
+void BreadboardGridPanel::stopHolding()
+{
+	m_heldModel = nullptr;
+	m_heldItem = nullptr;
+	m_quarterTurns = 0;
+	m_bendingLeg = -1;
+	m_legHoles.clear();
+	m_warned.clear();
+	m_model->setDescriber(nullptr);
+	if (m_sketch != nullptr) m_sketch->setKeyboardPreview(QPolygonF(), QList<QPointF>());
+}
+
+void BreadboardGridPanel::cancelHolding(const QString & message)
+{
+	stopHolding();
+	showMessage(tr("%1 %2").arg(message, m_model->shortDescription(m_view->currentIndex())));
+}
+
+void BreadboardGridPanel::turn()
+{
+	if (m_bendingLeg >= 0) {
+		showMessage(tr("Choose a hole for each leg, or press Escape to cancel"));
+		return;
+	}
+	m_quarterTurns = (m_quarterTurns + 1) % 4;
+	m_warned.clear();
+	updatePreview();
+	showMessage(tr("Turned to %1 degrees. %2").arg(m_quarterTurns * 90).arg(describeHeld(m_view->currentIndex())));
+}
+
+QList<BreadboardGridPanel::Landing> BreadboardGridPanel::landings(const QModelIndex & index) const
+{
+	QList<Landing> result;
+	ConnectorItem * target = m_model->connectorAt(index);
+	if (m_anchor < 0) return result;
+
+	const QTransform rotation = QTransform().rotate(m_quarterTurns * 90);
+	const QPointF anchor = m_held.pins.at(m_anchor).pos;
+	auto land = [&](const HeldPin & pin) {
+		Landing landing;
+		landing.pin = pin;
+		if (target != nullptr) landing.hole = m_model->holeAt(target->sceneAdjustedTerminalPoint(nullptr) + rotation.map(pin.pos - anchor));
+		return landing;
+	};
+	result.append(land(m_held.pins.at(m_anchor)));
+	for (int i = 0; i < m_held.pins.count(); i++) {
+		if (i != m_anchor && m_held.pins.at(i).plugs) result.append(land(m_held.pins.at(i)));
+	}
+	return result;
+}
+
+QStringList BreadboardGridPanel::problems(const QList<Landing> & landings) const
+{
+	QStringList result, missing;
+	for (const Landing & landing : landings) {
+		if (landing.hole == nullptr) {
+			missing.append(heldPinName(landing.pin));
+			continue;
+		}
+		const QStringList others = m_model->occupants(landing.hole, m_heldItem);
+		if (!others.isEmpty()) result << tr("%1 already has %2").arg(m_model->connectorName(landing.hole), others.join(", "));
+	}
+	if (missing.count() > MaxPinsSpoken) result.prepend(tr("%1 pins miss the holes").arg(missing.count()));
+	else if (!missing.isEmpty()) result.prepend(tr("no hole for %1").arg(missing.join(", ")));
+
+	for (int i = 0; i < landings.count(); i++) {
+		for (int j = i + 1; j < landings.count(); j++) {
+			const Landing & a = landings.at(i);
+			const Landing & b = landings.at(j);
+			if (a.hole == nullptr || b.hole == nullptr) continue;
+			if (!a.pin.bus.isEmpty() && a.pin.bus == b.pin.bus) continue;		// joined inside the part anyway
+			const bool same = a.hole == b.hole || (!a.hole->busID().isEmpty() && a.hole->busID() == b.hole->busID());
+			if (!same) continue;
+			result << tr("%1 and %2 would be joined by the same strip").arg(heldPinName(a.pin), heldPinName(b.pin));
+			if (landings.count() > MaxPinsSpoken) return result;		// one is enough to say about a chip
+		}
+	}
+	return result;
+}
+
+QString BreadboardGridPanel::describeHeld(const QModelIndex & index) const
+{
+	if (!index.isValid()) return QString();
+	const QString here = m_model->layout().holeName(index.row(), index.column());
+	ConnectorItem * hole = m_model->connectorAt(index);
+
+	if (m_bendingLeg >= 0) {
+		const QString leg = heldPinName(m_held.pins.at(m_bendingLeg));
+		if (hole == nullptr) return tr("%1, no hole").arg(here);
+		const QStringList others = m_model->occupants(hole, m_heldItem);
+		return others.isEmpty() ? tr("%1 for %2").arg(here, leg) : tr("%1 for %2. Already has %3").arg(here, leg, others.join(", "));
+	}
+	if (hole == nullptr) return tr("%1, no hole").arg(here);
+
+	const QList<Landing> pins = landings(index);
+	QString result;
+	if (pins.count() <= MaxPinsSpoken) {
+		QStringList places;
+		for (const Landing & landing : pins) {
+			if (landing.hole != nullptr) places << tr("%1 at %2").arg(heldPinName(landing.pin), m_model->connectorName(landing.hole));
+		}
+		result = places.join(", ");
+	}
+	else {
+		int first = index.column(), last = index.column(), top = index.row(), bottom = index.row();
+		for (const Landing & landing : pins) {
+			const QModelIndex at = m_model->indexOf(landing.hole);
+			if (!at.isValid()) continue;
+			first = qMin(first, at.column());
+			last = qMax(last, at.column());
+			top = qMin(top, at.row());
+			bottom = qMax(bottom, at.row());
+		}
+		result = tr("%1 at %2. %3 pins, columns %4 to %5, rows %6 to %7").arg(heldPinName(pins.first().pin), here).arg(pins.count())
+				 .arg(first + 1).arg(last + 1).arg(m_model->layout().rowName(top), m_model->layout().rowName(bottom));
+	}
+	const QStringList warnings = problems(pins);
+	return warnings.isEmpty() ? result : tr("%1. Warning: %2").arg(result, warnings.join(". "));
+}
+
+QString BreadboardGridPanel::describePlaced(ItemBase * part) const
+{
+	QStringList places, loose;
+	int count = 0;
+	Q_FOREACH (ConnectorItem * pin, BreadboardGridModel::pinsInOrder(part)) {
+		if (pin->connectorType() != Connector::Male) continue;
+		QString place;
+		for (const QPointer<ConnectorItem> & other : pin->connectedToItems()) {
+			if (m_model->indexOf(other).isValid()) place = m_model->connectorName(other);
+		}
+		count++;
+		if (place.isEmpty()) loose << BreadboardGridModel::pinName(pin);
+		else places << tr("%1 in %2").arg(BreadboardGridModel::pinName(pin), place);
+	}
+	if (places.isEmpty()) return tr("beside the breadboard");
+	QString result = places.mid(0, MaxPinsSpoken).join(", ");
+	if (places.count() > MaxPinsSpoken) result = tr("%1 of %2 pins in holes. %3, and so on").arg(places.count()).arg(count).arg(places.mid(0, 2).join(", "));
+	if (!loose.isEmpty()) result += tr(". Not in a hole: %1").arg(loose.mid(0, MaxPinsSpoken).join(", "));
+	return result;
+}
+
+void BreadboardGridPanel::updatePreview()
+{
+	if (m_sketch == nullptr) return;
+	ConnectorItem * target = m_model->connectorAt(m_view->currentIndex());
+	if (!isHolding() || target == nullptr || m_anchor < 0) {
+		m_sketch->setKeyboardPreview(QPolygonF(), QList<QPointF>());
+		return;
+	}
+	const QPointF hole = target->sceneAdjustedTerminalPoint(nullptr);
+	QList<QPointF> pins;
+	if (m_bendingLeg >= 0) {
+		Q_FOREACH (ConnectorItem * chosen, m_legHoles) pins << chosen->sceneAdjustedTerminalPoint(nullptr);
+		m_sketch->setKeyboardPreview(QPolygonF(), pins << hole);
+		return;
+	}
+	const QPointF anchor = m_held.pins.at(m_anchor).pos;
+	const QTransform place = QTransform::fromTranslate(-anchor.x(), -anchor.y()) * QTransform().rotate(m_quarterTurns * 90)
+							 * QTransform::fromTranslate(hole.x(), hole.y());
+	Q_FOREACH (const HeldPin & pin, m_held.pins) {
+		if (pin.plugs) pins << place.map(pin.pos);
+	}
+	m_sketch->setKeyboardPreview(place.map(m_held.body), pins);
+}
+
+void BreadboardGridPanel::startBendingLegs()
+{
+	if (!isHolding()) {
+		showMessage(tr("Pick up a part first, with P or M"));
+		return;
+	}
+	if (m_bendingLeg >= 0) return;
+	int first = -1;
+	for (int i = m_held.pins.count() - 1; i >= 0; i--) {
+		if (!m_held.pins.at(i).plugs) continue;
+		if (!m_held.pins.at(i).bends) {
+			showMessage(tr("The legs of %1 do not bend").arg(m_held.title));
+			return;
+		}
+		first = i;
+	}
+	if (first < 0) return;
+	m_bendingLeg = first;
+	m_legHoles.clear();
+	m_warned.clear();
+	updatePreview();
+	showMessage(tr("Choose a hole for %1, then press Enter").arg(heldPinName(m_held.pins.at(first))));
+}
+
+void BreadboardGridPanel::putBeside()
+{
+	if (!isHolding()) {
+		showMessage(tr("Pick up a part first, with P or M"));
+		return;
+	}
+	if (m_heldItem != nullptr) {
+		showMessage(tr("Only a new part can be put beside the breadboard"));
+		return;
+	}
+	m_legHoles.clear();
+	putDown(QString(), QModelIndex());
+}
+
+void BreadboardGridPanel::confirm()
+{
+	const QModelIndex index = m_view->currentIndex();
+	ConnectorItem * hole = m_model->connectorAt(index);
+	if (hole == nullptr) {
+		showMessage(tr("There is no hole here"));
+		return;
+	}
+
+	QList<Landing> pins;
+	if (m_bendingLeg >= 0) {
+		m_legHoles.insert(m_held.pins.at(m_bendingLeg).id, hole);
+		for (int i = m_bendingLeg + 1; i < m_held.pins.count(); i++) {
+			if (!m_held.pins.at(i).plugs) continue;
+			const QString placed = heldPinName(m_held.pins.at(m_bendingLeg));
+			m_bendingLeg = i;
+			updatePreview();
+			showMessage(tr("%1 at %2. Now choose a hole for %3").arg(placed, m_model->connectorName(hole), heldPinName(m_held.pins.at(i))));
+			return;
+		}
+		Q_FOREACH (const HeldPin & pin, m_held.pins) {
+			if (pin.plugs) pins.append({pin, m_legHoles.value(pin.id)});
+		}
+	}
+	else {
+		pins = landings(index);
+	}
+
+	const QString warning = problems(pins).join(". ");
+	// remember the place as well, so that moving on asks again
+	const QString key = QString("%1 %2 %3 %4").arg(index.row()).arg(index.column()).arg(m_quarterTurns).arg(warning);
+	if (!warning.isEmpty() && m_warned != key) {
+		m_warned = key;
+		showMessage(tr("Warning: %1. Press Enter again to put it here anyway, or Escape to cancel.").arg(warning));
+		return;
+	}
+	putDown(m_held.pins.at(m_anchor).id, index);
+}
+
+void BreadboardGridPanel::putDown(const QString & pinID, const QModelIndex & index)
+{
+	const QPointer<ModelPart> model = m_heldModel;
+	QPointer<ItemBase> part = m_heldItem;
+	const QHash<QString, ConnectorItem *> legs = m_legHoles;
+	const double degrees = m_quarterTurns * 90;
+	ConnectorItem * hole = m_model->connectorAt(index);
+	const QPointF target = (hole != nullptr) ? hole->sceneAdjustedTerminalPoint(nullptr) : QPointF();
+	const bool isNew = model != nullptr;
+	stopHolding();
+
+	m_changing = true;
+	bool done = true;
+	if (isNew) {
+		part = m_sketch->placePart(model, degrees, pinID, target, legs);
+		done = part != nullptr;
+	}
+	else {
+		done = m_sketch->movePart(part, degrees, pinID, target, legs);
+	}
+	m_changing = false;
+	refresh();
+
+	if (!done || part == nullptr) {
+		showMessage(isNew ? tr("The part could not be placed") : tr("The part could not be moved"));
+		return;
+	}
+	QString place = describePlaced(part);
+	if (isNew && index.isValid() == false) place = tr("beside the breadboard. Press L for its pins");
+	showMessage((isNew ? tr("Placed %1, %2: %3") : tr("Moved %1, %2: %3")).arg(BreadboardGridModel::partName(part), part->title(), place));
+}
+
+void BreadboardGridPanel::deleteHere()
+{
+	if (!checkFree()) return;
+	const QModelIndex index = m_view->currentIndex();
+	const QList<ItemBase *> items = m_model->partsAt(index) + m_model->wiresAt(index);
+	if (items.isEmpty()) {
+		showMessage(tr("There is nothing in this hole to delete"));
+		return;
+	}
+	if (items.count() == 1) {
+		deleteItem(items.first());
+		return;
+	}
+	QMenu menu(this);
+	Q_FOREACH (ItemBase * item, items) {
+		const QPointer<ItemBase> pointer(item);
+		const bool isWire = item->itemType() == ModelPart::Wire;
+		menu.addAction(isWire ? tr("Delete the wire") : tr("Delete %1").arg(BreadboardGridModel::partName(item)), this, [this, pointer]() { deleteItem(pointer); });
+	}
+	menu.setActiveAction(menu.actions().first());
+	menu.exec(m_view->viewport()->mapToGlobal(m_view->visualRect(index).bottomLeft()));
+}
+
+void BreadboardGridPanel::deleteItem(ItemBase * item)
+{
+	if (item == nullptr || m_sketch == nullptr) return;
+	const bool isWire = item->itemType() == ModelPart::Wire;
+	const QString name = isWire ? tr("the wire") : tr("%1, %2", "part label, part title").arg(BreadboardGridModel::partName(item), item->title());
+	const QPointer<QWidget> focus = QApplication::focusWidget();
+
+	// wires that only belong to the other views are in the scene but hidden
+	auto countWires = [this]() {
+		QSet<QGraphicsItem *> wires;
+		Q_FOREACH (QGraphicsItem * other, m_sketch->scene()->items()) {
+			auto * wire = dynamic_cast<ItemBase *>(other);
+			if (wire != nullptr && wire->itemType() == ModelPart::Wire && wire->isVisible() && !wire->getRatsnest()) wires.insert(other);
+		}
+		return wires.count();
+	};
+	const int wiresBefore = countWires();
+	const int undoCountBefore = (m_undoStack != nullptr) ? m_undoStack->index() : 0;
+	m_changing = true;
+	if (!m_sketch->deletePart(item)) {
+		m_changing = false;
+		showMessage(tr("%1 is locked").arg(name));
+		return;
+	}
+	QTimer::singleShot(DeleteDelay, this, [=, this]() {
+		m_changing = false;
+		if (m_undoStack != nullptr && m_undoStack->index() > undoCountBefore) {
+			m_deleteNames.insert(m_undoStack->command(m_undoStack->index() - 1), tr("Delete %1").arg(name));
+		}
+		refresh();
+		if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+		const int wires = wiresBefore - countWires();
+		if (!isWire && wires > 0) showMessage(tr("Deleted %1, and the wires on its pins").arg(name));
+		else showMessage(tr("Deleted %1").arg(name));
+	});
+}
+
+void BreadboardGridPanel::showMenu()
+{
+	const QModelIndex index = m_view->currentIndex();
+	if (!index.isValid()) return;
+	const QList<ItemBase *> parts = m_model->partsAt(index);
+	const bool used = m_model->isUsed(index);
+
+	QMenu menu(this);
+	auto add = [&menu, this](const QString & text, const QString & key, auto action) {
+		QAction * item = menu.addAction(text + "\t" + key);
+		connect(item, &QAction::triggered, this, action);
+	};
+	// run the commands after the menu has closed, so that focus is back in the grid
+	auto later = [this](auto action) { return [this, action]() { QTimer::singleShot(0, this, action); }; };
+	if (!parts.isEmpty()) {
+		const QString name = BreadboardGridModel::partName(parts.first());
+		add(tr("&Move %1").arg(name), tr("M"), later([this]() { pickUp(0); }));
+		add(tr("&Rotate %1").arg(name), tr("R"), later([this]() { pickUp(1); }));
+	}
+	if (used) add(tr("&Delete"), tr("Delete"), later([this]() { deleteHere(); }));
+	add(tr("&Place a part here..."), tr("P"), later([this]() { choosePart(); }));
+	menu.addSeparator();
+	add(tr("Hole deta&ils"), tr("I"), later([this]() { showMessage(m_model->details(m_view->currentIndex())); }));
+	add(tr("&Connections"), tr("C"), later([this]() { showMessage(m_model->connections(m_view->currentIndex())); }));
+	add(tr("Parts &list"), tr("L"), later([this]() { Q_EMIT m_view->partsListRequested(); }));
+	add(tr("&Go to hole..."), QKeySequence(Qt::CTRL | Qt::Key_G).toString(QKeySequence::NativeText), later([this]() { m_view->goToHole(); }));
+	menu.setActiveAction(menu.actions().first());
+	menu.exec(m_view->viewport()->mapToGlobal(m_view->visualRect(index).bottomLeft()));
+	m_view->setFocus(Qt::OtherFocusReason);
+}
+
+QString BreadboardGridPanel::commandName(int index) const
+{
+	return m_deleteNames.value(m_undoStack->command(index), m_undoStack->text(index));
+}
+
+void BreadboardGridPanel::undoIndexChanged(int index)
+{
+	m_refreshTimer.start();
+	const int before = m_undoIndex;
+	const bool sameCount = m_undoStack != nullptr && m_undoStack->count() == m_undoCount;
+	m_undoIndex = index;
+	m_undoCount = (m_undoStack != nullptr) ? m_undoStack->count() : 0;
+	// a new command may have the address of one that was thrown away
+	if (!sameCount && m_undoStack != nullptr && index > 0) m_deleteNames.remove(m_undoStack->command(index - 1));
+	if (m_changing || m_undoStack == nullptr || !isVisible()) return;
+
+	// what is being held may no longer fit the sketch
+	const bool wasHolding = isHolding();
+	if (wasHolding) stopHolding();
+
+	QString message;
+	if (sameCount && index < before) message = tr("Undone: %1").arg(commandName(index));
+	else if (sameCount && index > before) message = tr("Redone: %1").arg(commandName(index - 1));
+	else if (wasHolding) message = tr("The sketch changed, so the part you were holding was put back");
+	if (message.isEmpty() || !(m_view->hasFocus() || m_parts->hasFocus())) return;
+	QTimer::singleShot(0, this, [this, message]() { showMessage(message); });
+}
+
+bool BreadboardGridPanel::eventFilter(QObject * object, QEvent * event)
+{
+	if (object == m_parts && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+		auto * keyEvent = static_cast<QKeyEvent *>(event);
+		const bool isDelete = keyEvent->key() == Qt::Key_Delete || keyEvent->key() == Qt::Key_Backspace;
+		if (isDelete && keyEvent->modifiers() == Qt::NoModifier) {
+			// otherwise this would delete whatever is selected in the picture
+			event->accept();
+			if (event->type() == QEvent::ShortcutOverride) return true;
+			QTreeWidgetItem * item = m_parts->currentItem();
+			if (item != nullptr && item->parent() != nullptr) item = item->parent();
+			if (item == nullptr || !checkFree()) return true;
+			deleteItem(qobject_cast<ItemBase *>(item->data(0, Qt::UserRole).value<QPointer<QObject>>().data()));
+			return true;
+		}
+	}
+	return QWidget::eventFilter(object, event);
 }

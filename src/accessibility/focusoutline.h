@@ -29,7 +29,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 /**
  * Draws a strong outline around whatever has the keyboard focus. It appears
  * when the keyboard is used to move around, and goes away at the next mouse
- * click, so people who use a mouse never see it.
+ * click, so people who use a mouse never see it. It also names controls that
+ * would otherwise be read without a name.
  */
 class FocusOutline : public QObject
 {

@@ -29,6 +29,48 @@ the documentation can be updated. Add to it whenever something changes.
 - **Highlight in the picture:** while the grid is open, a black and white
   box marks the current hole.
 
+## New in the Breadboard Grid panel
+
+The grid can now change the sketch. These keys only work inside it:
+
+- **P:** search for a part and place it. Common parts from the Core bin are
+  listed first.
+- **M:** move the part at this hole.
+- **R:** turn the part being held, or pick up the part at this hole and turn
+  it.
+- **B:** while holding a part whose legs bend, choose a hole for each leg.
+- **O:** while holding a new part, put it beside the breadboard. Parts that
+  do not plug in, such as an Arduino, go there by themselves.
+- **Enter:** put the part down. If there is a problem, such as two legs in
+  one strip, it warns first and a second Enter goes ahead. When nothing is
+  held, Enter opens a menu of commands for the hole.
+- **Escape:** cancel, with nothing changed.
+- **Delete or Backspace:** delete the part or wire at this hole. It also
+  works on a part in the Parts and pins list.
+- **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.
+
+On boards drawn with colored lines beside the power rails, the grid says "Red"
+or "Black" when you move onto a rail, but not as you move along it. Red is
+normally plus and black is normally minus. The black rail's line is drawn blue
+in the picture. These are only markings; a rail has power when something is
+connected to it.
+
+While a part is held, a dashed outline in the picture shows where it would
+go. Deleting a part this way also deletes wires joined directly to it, the
+same as the Delete key in the picture.
+
+The steps for adding parts are in `add_parts.md`.
+
+## Names for screen readers
+
+Buttons and fields that were read without a name now have one. Nothing looks
+different on the screen. They include the Parts bin menu button, the part
+search field, every Inspector field, the zoom controls, the Welcome page
+lists, and the unclear buttons in Preferences and the Parts Editor.
+
+One small change on the Welcome page: the empty, invisible button after a
+recent sketch is no longer a Tab stop.
+
 ## Changes only when a screen reader is running (Windows)
 
 - When a sketch opens in the Breadboard view, or you move to that tab with

@@ -964,6 +964,7 @@ ExpandingLabel * MainWindow::createRoutingStatusLabel(SketchAreaWidget * parent)
 
 	routingStatusLabel->setObjectName(SketchAreaWidget::RoutingStateLabelName);
 	routingStatusLabel->setToolTip(tr("Click to highlight unconnected parts"));
+	routingStatusLabel->setAccessibleName(tr("Routing status"));
 	parent->setRoutingStatusLabel(routingStatusLabel);
 	RoutingStatus routingStatus;
 	routingStatus.zero();

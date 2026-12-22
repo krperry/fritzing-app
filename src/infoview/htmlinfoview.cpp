@@ -33,6 +33,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <qmath.h>
 
 #include "htmlinfoview.h"
+#include "accessibility/controlnames.h"
 #include "scalediconframe.h"
 #include "../sketch/infographicsview.h"
 #include "../model/modelpart.h"
@@ -153,6 +154,8 @@ void HtmlInfoView::init(bool tinyMode) {
 	m_titleEdit = new FLineEdit(mainFrame);
 	m_titleEdit->setObjectName("instanceTitleEditor");
 	m_titleEdit->setToolTip(tr("Change the part label here"));
+	m_titleEdit->setAccessibleName(tr("Part label"));
+	setAccessibleName(tr("Inspector"));
 	m_titleEdit->setAlignment(Qt::AlignLeft);
 
 	connect(m_titleEdit, SIGNAL(editingFinished()), this, SLOT(setInstanceTitle()), Qt::QueuedConnection);
@@ -1299,6 +1302,9 @@ void HtmlInfoView::displayProps(ModelPart * modelPart, ItemBase * itemBase, bool
 			}
 		}
 
+		// plugins are reused for other properties, so always set the name
+		Accessibility::setControlName(newWidget, newName);
+
 		if (oldPlugin != nullptr) {
 			clearPropThingPlugin(propThing, oldPlugin);
 		}
@@ -1418,6 +1424,7 @@ void HtmlInfoView::showLayers(bool show, ItemBase * itemBase, const QString & fa
 	bool result = itemBase->collectExtraInfo(m_layerLabel->parentWidget(), family, "layer", value, swappingEnabled, resultKey, resultValue, m_layerWidget, hide);
 	if (result && (m_layerWidget != nullptr)) {
 		m_layerLayout->addWidget(m_layerWidget);
+		Accessibility::setControlName(m_layerWidget, m_layerLabel->text());
 	}
 }
 
@@ -1517,6 +1524,7 @@ void HtmlInfoView::makeRotationFrame() {
 	m_rotEdit->setRange(-360, 360);
 	m_rotEdit->setKeyboardTracking(false);
 	m_rotEdit->setObjectName("infoViewDoubleSpinBox");
+	Accessibility::setControlName(m_rotEdit, tr("rotation, degrees"));
 	m_rotEdit->setMaximumWidth(MaxSpinBoxWidth);
 	m_rotEdit->setMinimumWidth(MaxSpinBoxWidth);
 	m_rotEdit->setLocale(QLocale::C);
@@ -1566,6 +1574,8 @@ void HtmlInfoView::unitsClicked() {
 		step = 0.1;
 	}
 	m_unitsLabel->setText(units);
+	Accessibility::setControlName(m_xEdit, tr("location x, %1").arg(units));
+	Accessibility::setControlName(m_yEdit, tr("location y, %1").arg(units));
 
 	m_xEdit->blockSignals(true);
 	m_yEdit->blockSignals(true);

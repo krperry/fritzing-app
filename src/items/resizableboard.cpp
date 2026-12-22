@@ -1380,6 +1380,7 @@ QFrame * ResizableBoard::setUpDimEntry(bool includeAspectRatio, bool includeReve
 			l3->setContentsMargins(0, 0, 0, 0);
 			l3->setObjectName("infoViewLabel");
 			auto * checkBox = new QCheckBox();
+			checkBox->setAccessibleName(tr("keep aspect ratio"));
 			checkBox->setChecked(m_keepAspectRatio);
 			checkBox->setObjectName("infoViewCheckBox");
 

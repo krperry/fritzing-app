@@ -79,6 +79,7 @@ PEConnectorsView::PEConnectorsView(QWidget * parent) : QFrame(parent)
 
 	m_radios.clear();
 	auto * radioButton = new QRadioButton(MaleSymbolString);
+	radioButton->setAccessibleName(QObject::tr("Male"));
 	QObject::connect(radioButton, SIGNAL(clicked()), this, SLOT(allTypeEntry()));
 	radioButton->setObjectName("NewPartsEditorRadio");
 	radioButton->setProperty("value", Connector::Male);
@@ -86,6 +87,7 @@ PEConnectorsView::PEConnectorsView(QWidget * parent) : QFrame(parent)
 	m_radios.append(radioButton);
 
 	radioButton = new QRadioButton(FemaleSymbolString);
+	radioButton->setAccessibleName(QObject::tr("Female"));
 	QObject::connect(radioButton, SIGNAL(clicked()), this, SLOT(allTypeEntry()));
 	radioButton->setObjectName("NewPartsEditorRadio");
 	radioButton->setProperty("value", Connector::Female);

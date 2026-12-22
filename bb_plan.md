@@ -30,8 +30,10 @@ highlights the same hole, so a sighted teacher or friend can follow along.
 Exploring the breadboard (read only) is built on the `accessible-breadboard`
 branch. It has been tried on Windows with JAWS, NVDA and Narrator, and works
 well with all three. The visible focus outline and the Mac and Linux keys are
-built too, but nothing has been tested on a Mac or Linux yet. Placing parts
-comes next.
+built too, but nothing has been tested on a Mac or Linux yet.
+
+Placing, moving, rotating and deleting parts is built and passes its checks,
+and is waiting to be tried with screen readers. Wiring comes next.
 
 ## Keep Fritzing the same for sighted mouse users
 
@@ -128,7 +130,10 @@ Building:
 - P: choose a part to place
 - W: start a wire here, then W again to finish it
 - M: move the part at this hole
-- R: rotate the part being placed or moved
+- R: rotate the part being placed or moved. If nothing is held, it picks up
+  the part at this hole and turns it
+- B: while holding a part with bendable legs, choose a hole for each leg
+- O: while holding a new part, put it beside the breadboard
 - Enter: confirm, or open the menu of actions for this hole
 - Delete: remove the part or wire here, after saying what it is
 - Escape: cancel, and say that nothing changed

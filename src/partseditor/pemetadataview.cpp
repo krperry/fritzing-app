@@ -448,6 +448,7 @@ void PEMetadataView::populateHistoryTable() {
 			auto * del = new QPushButton(QString(QChar(ushort(0x00D7))));   // × U+00D7 multiplication sign
 			del->setObjectName("PartsEditorHistoryDelete");
 			del->setToolTip(tr("Delete this revision"));
+			del->setAccessibleName(tr("Delete this revision"));
 			connect(del, &QPushButton::clicked, this, [this, i]() {
 				if (i < 0 || i >= m_history.count()) return;
 				m_history.removeAt(i);

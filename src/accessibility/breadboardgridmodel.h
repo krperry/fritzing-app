@@ -27,6 +27,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QPointer>
 #include <QStringList>
 
+#include <functional>
+
 #include "breadboardlayout.h"
 #include "connectors/connectoritem.h"
 #include "items/itembase.h"
@@ -65,6 +67,16 @@ public:
 	QString details(const QModelIndex & index) const;
 	QString connections(const QModelIndex & index) const;
 
+	// while a part is held, the holes are described by where it would go
+	void setDescriber(const std::function<QString(const QModelIndex &)> & describer) { m_describer = describer; }
+
+	ConnectorItem * holeAt(const QPointF & scenePos) const;
+	// what is in a hole, leaving out one part
+	QStringList occupants(ConnectorItem * hole, ItemBase * except) const;
+	// in the order of the part file; cachedConnectorItems has no fixed order
+	static QList<ConnectorItem *> pinsInOrder(ItemBase * part);
+	QList<ItemBase *> wiresAt(const QModelIndex & index) const;
+
 	bool isUsed(const QModelIndex & index) const;
 	QList<ItemBase *> partsAt(const QModelIndex & index) const;
 
@@ -84,6 +96,7 @@ protected:
 	QHash<QString, QList<int>> m_buses;
 	QPersistentModelIndex m_prefixIndex;
 	QString m_prefix;
+	std::function<QString(const QModelIndex &)> m_describer;
 };
 
 #endif

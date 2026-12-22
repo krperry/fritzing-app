@@ -26,6 +26,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QSet>
 
+#include <algorithm>
+
 static constexpr int MaxShortStripItems = 3;
 
 BreadboardGridModel::BreadboardGridModel(QObject * parent) : QAbstractTableModel(parent)
@@ -57,6 +59,14 @@ void BreadboardGridModel::setBreadboard(ItemBase * breadboard)
 		}
 	}
 	m_layout.build(holes);
+
+	// the boards that are drawn with red and blue lines beside the rails
+	static const QStringList markedBoards {
+		"Breadboard-RSR03MB102-ModuleID",
+		"0152b316-ca6e-11ee-a6fa-8be78db221f8BreadboardModuleID",
+		"13f88e58b86d08d73d112f0fb05e6968"
+	};
+	if (breadboard != nullptr && markedBoards.contains(breadboard->moduleID())) m_layout.markRails();
 	endResetModel();
 }
 
@@ -237,6 +247,7 @@ QString BreadboardGridModel::shortDescription(const QModelIndex & index) const
 
 	QString result;
 	if (m_prefixIndex == index && !m_prefix.isEmpty()) result = m_prefix + ". ";
+	if (m_describer) return result + m_describer(index);
 	result += m_layout.holeName(index.row(), index.column());
 
 	ConnectorItem * hole = connectorAt(index);
@@ -271,6 +282,9 @@ QString BreadboardGridModel::details(const QModelIndex & index) const
 
 	const QStringList here = attachments(hole);
 	lines << tr("%1, %2.").arg(name, m_layout.sectionName(index.row()));
+	const BreadboardLayout::Sign sign = m_layout.row(index.row()).sign;
+	if (sign == BreadboardLayout::Sign::Plus) lines << tr("This is the red rail, normally used for plus.");
+	if (sign == BreadboardLayout::Sign::Minus) lines << tr("This is the black rail, normally used for minus. Its line is blue in the picture.");
 	lines << (here.isEmpty() ? tr("This hole is empty.") : tr("In this hole: %1.").arg(here.join(", ")));
 
 	Q_FOREACH (ItemBase * part, partsAt(index)) {
@@ -324,6 +338,52 @@ QString BreadboardGridModel::connections(const QModelIndex & index) const
 	const QString name = m_layout.holeName(index.row(), index.column());
 	if (pins.isEmpty()) return tr("%1 is not connected to any part.").arg(name);
 	return tr("%1 is connected to: %2.").arg(name, pins.join(", "));
+}
+
+ConnectorItem * BreadboardGridModel::holeAt(const QPointF & scenePos) const
+{
+	for (const QPointer<ConnectorItem> & hole : m_holes) {
+		if (hole != nullptr && hole->mapRectToScene(hole->rect()).contains(scenePos)) return hole;
+	}
+	return nullptr;
+}
+
+QStringList BreadboardGridModel::occupants(ConnectorItem * hole, ItemBase * except) const
+{
+	QStringList result;
+	if (hole == nullptr) return result;
+	for (const QPointer<ConnectorItem> & other : hole->connectedToItems()) {
+		if (other == nullptr || other->attachedTo() == nullptr || other->attachedTo()->getRatsnest()) continue;
+		ItemBase * item = other->attachedTo()->layerKinChief();
+		if (item == except) continue;
+		result.append(other->attachedToItemType() == ModelPart::Wire ? tr("a wire") : partName(item));
+	}
+	result.removeDuplicates();
+	return result;
+}
+
+QList<ConnectorItem *> BreadboardGridModel::pinsInOrder(ItemBase * part)
+{
+	QList<ConnectorItem *> pins = part->cachedConnectorItems();
+	std::stable_sort(pins.begin(), pins.end(), [](ConnectorItem * a, ConnectorItem * b) {
+		// connector2 comes before connector10
+		const QString & first = a->connectorSharedID();
+		const QString & second = b->connectorSharedID();
+		return first.length() != second.length() ? first.length() < second.length() : first < second;
+	});
+	return pins;
+}
+
+QList<ItemBase *> BreadboardGridModel::wiresAt(const QModelIndex & index) const
+{
+	QList<ItemBase *> result;
+	ConnectorItem * hole = connectorAt(index);
+	if (hole == nullptr) return result;
+	for (const QPointer<ConnectorItem> & other : hole->connectedToItems()) {
+		if (other == nullptr || other->attachedTo() == nullptr || other->attachedToItemType() != ModelPart::Wire) continue;
+		if (!other->attachedTo()->getRatsnest()) result.append(other->attachedTo());
+	}
+	return result;
 }
 
 bool BreadboardGridModel::isUsed(const QModelIndex & index) const

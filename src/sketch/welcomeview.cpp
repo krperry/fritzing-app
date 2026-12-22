@@ -172,6 +172,17 @@ CustomListItem::CustomListItem(const QString &leftText, const QIcon &leftIcon, c
 	rightButton->setText(elidedRightText);
 	rightButton->setToolTip(rightData);
 
+	// the visible text can be cut short, or only a picture
+	leftButton->setAccessibleName(leftText);
+	rightButton->setAccessibleName(rightText.isEmpty() ? rightData : tr("%1 web page").arg(rightText));
+	if (rightData.isEmpty()) {
+		// nothing to show or press, but keep its space
+		QSizePolicy policy = rightButton->sizePolicy();
+		policy.setRetainSizeWhenHidden(true);
+		rightButton->setSizePolicy(policy);
+		rightButton->hide();
+	}
+
 	layout->addWidget(leftButton);
 	layout->addWidget(rightButton);
 
@@ -469,6 +480,7 @@ QWidget * WelcomeView::initRecent() {
 
 	m_recentListWidget = new QListWidget();
 	m_recentListWidget->setObjectName("recentList");
+	m_recentListWidget->setAccessibleName(tr("Recent sketches"));
 	m_recentListWidget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
 	auto * listsFrame = new QFrame;
@@ -709,6 +721,7 @@ BlogListWidget * WelcomeView::createBlogContentFrame(const QString & url, const 
 
 	auto * listWidget = new BlogListWidget;
 	listWidget->setObjectName("blogList");
+	listWidget->setAccessibleName(urlText);
 	listWidget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	listWidget->setItemDelegate(new BlogListDelegate(listWidget));
 	connect(listWidget, SIGNAL(itemClicked (QListWidgetItem *)), this, SLOT(blogItemClicked(QListWidgetItem *)));
@@ -798,6 +811,7 @@ void WelcomeView::updateRecent() {
 
 		QListWidgetItem *item = new QListWidgetItem(m_recentListWidget);
 		item->setSizeHint(customItem->sizeHint());
+		item->setData(Qt::AccessibleTextRole, leftText);
 		m_recentListWidget->setItemWidget(item, customItem);
 	}
 
@@ -807,6 +821,7 @@ void WelcomeView::updateRecent() {
 								       QString(), QIcon(), QString(), listWidgetWidth);
 		QListWidgetItem *item = new QListWidgetItem(m_recentListWidget);
 		item->setSizeHint(emptyItem->sizeHint());
+		item->setData(Qt::AccessibleTextRole, tr("No recent sketches found"));
 		m_recentListWidget->setItemWidget(item, emptyItem);
 	}
 }
@@ -974,6 +989,7 @@ void WelcomeView::readBlog(const QDomDocument & doc, bool doEmit, bool blog, con
 
 		auto *item = new QListWidgetItem();
 		item->setData(TitleRole, stuff.value("title"));
+		item->setData(Qt::AccessibleTextRole, stuff.value("title"));
 		item->setData(RefRole, stuff.value("href"));
 		QString text = stuff.value("intro", "");
 		text.replace("\r", " ");
@@ -1062,6 +1078,7 @@ QWidget * WelcomeView::initTip() {
 
 	auto *scrollArea = new QScrollArea;
 	scrollArea->setObjectName("tipScrollArea");
+	scrollArea->setAccessibleName(tr("Tip of the Day"));
 	scrollArea->setWidgetResizable(true);
 	// scrollArea->setAlignment(Qt::AlignTop | Qt::AlignLeft);
 	// scrollArea->setSizePolicy(QSizePolicy::MinimumExpanding,QSizePolicy::MinimumExpanding);

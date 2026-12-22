@@ -317,6 +317,18 @@ public:
 	ConnectorItem * findConnectorItem(ConnectorItem * foreignConnectorItem);
 	// outlines the connector being explored from the breadboard grid; nullptr for none
 	void setKeyboardCursor(ConnectorItem * connectorItem);
+
+	// Placing, moving and deleting from the breadboard grid, in
+	// src/accessibility/sketchwidget_keyboard.cpp. The chosen pin goes to the
+	// target; legs says which hole each bendable leg goes to, if any.
+	QList<ModelPart *> findPlaceableParts(const QString & text);
+	bool measurePart(ModelPart * modelPart, struct HeldPart & part);
+	struct HeldPart measurePart(ItemBase * part);
+	ItemBase * placePart(ModelPart * modelPart, double degrees, const QString & pinID, QPointF target, const QHash<QString, ConnectorItem *> & legs);
+	bool movePart(ItemBase * part, double degrees, const QString & pinID, QPointF target, const QHash<QString, ConnectorItem *> & legs);
+	bool deletePart(ItemBase * part);
+	// outlines where a part would go; empty for none
+	void setKeyboardPreview(const QPolygonF & body, const QList<QPointF> & pins);
 	void setGroundFillSeedForCommand(long id, const QString & connectorID, bool seed);
 	void setWireExtrasForCommand(long id, QDomElement &);
 	void resolveTemporary(bool, ItemBase *);
@@ -353,6 +365,8 @@ protected:
 	void dragEnterEvent(QDragEnterEvent *);
 	bool dragEnterEventAux(QDragEnterEvent *);
 	QPointer<ConnectorItem> m_keyboardCursor;
+	QPolygonF m_keyboardPreviewBody;
+	QList<QPointF> m_keyboardPreviewPins;
 
 	bool setDroppingItemAndOffset(const QPoint & pos, const QPointF & offset, ModelPart * modelPart);
 	virtual bool canDropModelPart(ModelPart *);
@@ -477,6 +491,8 @@ protected:
 	void copyAux(QList<ItemBase *> & bases, bool saveBoundingRects);
 	void copyDrop();
 	void dropItemEvent(QDropEvent *event);
+	long placeDroppingItem(int delay);
+	void bendLegs(ItemBase * part, const QHash<QString, ConnectorItem *> & legs);
 	virtual QString checkDroppedModuleID(const QString & moduleID);
 
 	QString makeMoveSVG(double printerScale, double dpi, QPointF & offset);

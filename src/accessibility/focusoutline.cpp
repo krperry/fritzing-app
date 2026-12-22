@@ -20,6 +20,9 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "focusoutline.h"
 
+#include "controlnames.h"
+
+#include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QKeyEvent>
@@ -110,6 +113,14 @@ bool FocusOutline::eventFilter(QObject * object, QEvent * event)
 	case QEvent::ShortcutOverride:		// also sent for keys that turn out to be shortcuts
 	case QEvent::KeyPress:
 		if (movesFocus(static_cast<QKeyEvent *>(event))) setActive(true);
+		break;
+	case QEvent::Show:
+		// buttons that only have a picture; also found without moving to them
+		if (auto * button = qobject_cast<QAbstractButton *>(object)) Accessibility::ensureControlName(button);
+		break;
+	case QEvent::FocusIn:
+		// before the screen reader is told about the focus
+		if (auto * widget = qobject_cast<QWidget *>(object)) Accessibility::ensureControlName(widget);
 		break;
 	case QEvent::MouseButtonPress:
 		setActive(false);

@@ -175,6 +175,19 @@ QString BreadboardLayout::rowName(int row) const
 	return r.rail ? tr("Rail %1").arg(r.letter) : r.letter;
 }
 
+void BreadboardLayout::markRails()
+{
+	for (const Section section : {Section::UpperRails, Section::LowerRails}) {
+		QList<int> rails;
+		for (int r = 0; r < m_rows.count(); r++) {
+			if (m_rows.at(r).rail && m_rows.at(r).section == section) rails.append(r);
+		}
+		if (rails.count() != 2) continue;
+		m_rows[rails.first()].sign = Sign::Minus;
+		m_rows[rails.last()].sign = Sign::Plus;
+	}
+}
+
 QString BreadboardLayout::holeName(int row, int column) const
 {
 	const Row & r = m_rows.at(row);

@@ -18,13 +18,19 @@ src/accessibility/announce.h \
 src/accessibility/breadboardgridmodel.h \
 src/accessibility/breadboardgridpanel.h \
 src/accessibility/breadboardlayout.h \
-src/accessibility/focusoutline.h
+src/accessibility/controlnames.h \
+src/accessibility/focusoutline.h \
+src/accessibility/heldpart.h \
+src/accessibility/partchooserdialog.h
 
 SOURCES += \
 src/accessibility/announce.cpp \
 src/accessibility/breadboardgridmodel.cpp \
 src/accessibility/breadboardgridpanel.cpp \
 src/accessibility/breadboardlayout.cpp \
-src/accessibility/focusoutline.cpp
+src/accessibility/controlnames.cpp \
+src/accessibility/focusoutline.cpp \
+src/accessibility/partchooserdialog.cpp \
+src/accessibility/sketchwidget_keyboard.cpp
 
 win32: LIBS += -luser32

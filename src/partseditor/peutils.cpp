@@ -152,6 +152,7 @@ QWidget * PEUtils::makeConnectorForm(const QDomElement & connector, int index, Q
 	idLayout->addWidget(justLabel);
 
 	auto * radioButton = new QRadioButton(MaleSymbolString);
+	radioButton->setAccessibleName(QObject::tr("Male"));
 	QObject::connect(radioButton, SIGNAL(clicked()), slotHolder, SLOT(typeEntry()));
 	radioButton->setObjectName("NewPartsEditorRadio");
 	if (ctype == Connector::Male) radioButton->setChecked(true);
@@ -161,6 +162,7 @@ QWidget * PEUtils::makeConnectorForm(const QDomElement & connector, int index, Q
 	idLayout->addWidget(radioButton);
 
 	radioButton = new QRadioButton(FemaleSymbolString);
+	radioButton->setAccessibleName(QObject::tr("Female"));
 	QObject::connect(radioButton, SIGNAL(clicked()), slotHolder, SLOT(typeEntry()));
 	radioButton->setObjectName("NewPartsEditorRadio");
 	if (ctype == Connector::Female) radioButton->setChecked(true);

@@ -135,6 +135,21 @@ BOOST_AUTO_TEST_CASE( offset_rails_do_not_add_columns )
 	BOOST_CHECK_EQUAL(found, 25);
 }
 
+BOOST_AUTO_TEST_CASE( marked_rails )
+{
+	using Sign = BreadboardLayout::Sign;
+	BreadboardLayout layout;
+	layout.build(defaultBoard());
+	for (int r = 0; r < layout.rowCount(); r++) BOOST_CHECK(layout.row(r).sign == Sign::None);
+	layout.markRails();
+	BOOST_CHECK(layout.row(0).sign == Sign::Minus);
+	BOOST_CHECK(layout.row(1).sign == Sign::Plus);
+	BOOST_CHECK(layout.row(2).sign == Sign::None);
+	BOOST_CHECK(layout.row(12).sign == Sign::Minus);
+	BOOST_CHECK(layout.row(13).sign == Sign::Plus);
+	BOOST_CHECK_EQUAL(layout.holeName(1, 2).toStdString(), "Rail Y 3");
+}
+
 BOOST_AUTO_TEST_CASE( empty_board )
 {
 	BreadboardLayout layout;

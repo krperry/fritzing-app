@@ -88,6 +88,12 @@ PartsBinPaletteWidget::PartsBinPaletteWidget(ReferenceModel *referenceModel, Htm
 	m_listView = new PartsBinListView(m_referenceModel, this);
 	m_listView->setInfoView(infoView);
 
+	const QString keyboardHint = tr("To add a part from the keyboard, press P in the breadboard grid");
+	m_iconView->setAccessibleName(tr("Parts in this bin"));
+	m_iconView->setAccessibleDescription(keyboardHint);
+	m_listView->setAccessibleName(tr("Parts in this bin"));
+	m_listView->setAccessibleDescription(keyboardHint);
+
 	m_stackedWidget = new QStackedWidget(this);
 	m_stackedWidget->addWidget(m_iconView);
 	m_stackedWidget->addWidget(m_listView);
@@ -177,12 +183,14 @@ void PartsBinPaletteWidget::setupHeader()
 
 	m_combinedBinMenuButton = newToolButton("partsBinCombinedMenuButton", ___emptyString___, ___emptyString___);
 	m_combinedBinMenuButton->setMenu(combinedMenu);
+	m_combinedBinMenuButton->setAccessibleName(tr("Parts bin menu"));
 
 	m_binLabel = new QLabel(this);
 	m_binLabel->setObjectName("partsBinLabel");
 	m_binLabel->setWordWrap(false);
 
 	m_searchLineEdit = new SearchLineEdit(this);
+	m_searchLineEdit->setAccessibleName(tr("Search for parts"));
 	m_searchLineEdit->setClearButtonEnabled(true);
 	m_searchLineEdit->setPlaceholderText(tr("Search..."));
 	m_searchLineEdit->setCursor(Qt::IBeamCursor);

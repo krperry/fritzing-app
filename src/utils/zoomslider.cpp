@@ -145,6 +145,7 @@ ZoomSlider::ZoomSlider(int maxValue, QWidget * parent) : QFrame(parent)
 
 	m_lineEdit = new QLineEdit(this);
 	m_lineEdit->setObjectName("ZoomSliderValue");
+	m_lineEdit->setAccessibleName(tr("Zoom percent"));
 	m_lineEdit->setText(QString("%1").arg(STARTING_VALUE));
 	m_lineEdit->setValidator(new QIntValidator(MIN_VALUE, maxValue + MIN_VALUE, this));
 	m_lineEdit->setAttribute(Qt::WA_MacShowFocusRect, 0);
@@ -154,6 +155,7 @@ ZoomSlider::ZoomSlider(int maxValue, QWidget * parent) : QFrame(parent)
 	m_suffix->setObjectName("ZoomSliderLabel");
 
 	m_minusButton = new ZoomLabel(this);
+	m_minusButton->setAccessibleName(tr("Zoom out"));
 	m_minusButton->setImages(":/resources/images/icons/zoomSliderMinus.png", ":/resources/images/icons/zoomSliderMinusPressed.png");
 	m_minusButton->setAutoRepeat(true);
 	m_minusButton->setObjectName("ZoomSliderButton");
@@ -161,6 +163,7 @@ ZoomSlider::ZoomSlider(int maxValue, QWidget * parent) : QFrame(parent)
 
 	m_slider = new QSlider(this);
 	m_slider->setObjectName("ZoomSliderSlider");
+	m_slider->setAccessibleName(tr("Zoom"));
 	m_slider->setOrientation(Qt::Horizontal);
 	m_slider->setRange(MIN_VALUE, maxValue + MIN_VALUE);
 	m_slider->setValue(STARTING_VALUE);
@@ -168,6 +171,7 @@ ZoomSlider::ZoomSlider(int maxValue, QWidget * parent) : QFrame(parent)
 	m_slider->setTickInterval(500);
 
 	m_plusButton = new ZoomLabel(this);
+	m_plusButton->setAccessibleName(tr("Zoom in"));
 	m_plusButton->setImages(":/resources/images/icons/zoomSliderPlus.png", ":/resources/images/icons/zoomSliderPlusPressed.png");
 	m_plusButton->setAutoRepeat(true);
 	m_plusButton->setObjectName("ZoomSliderButton");

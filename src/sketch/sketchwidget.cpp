@@ -2130,7 +2130,17 @@ void SketchWidget::putItemByModuleID(const QString  & moduleID) {
 }
 
 void SketchWidget::dropItemEvent(QDropEvent *event) {
-	if (!m_droppingItem) return;
+	if (placeDroppingItem(10) == 0) return;
+
+	event->acceptProposedAction();
+
+	Q_EMIT dropSignal(event->position().toPoint());
+}
+
+// Turns the temporary item into a real one, connected to whatever it is over.
+// Returns the id of the new item, or 0.
+long SketchWidget::placeDroppingItem(int delay) {
+	if (!m_droppingItem) return 0;
 
 	if (m_clearSceneRect) {
 		m_clearSceneRect = false;
@@ -2138,8 +2148,8 @@ void SketchWidget::dropItemEvent(QDropEvent *event) {
 	}
 
 	ModelPart * modelPart = m_droppingItem->modelPart();
-	if (!modelPart) return;
-	if (!modelPart->modelPartShared()) return;
+	if (!modelPart) return 0;
+	if (!modelPart->modelPartShared()) return 0;
 
 	ModelPart::ItemType itemType = modelPart->itemType();
 
@@ -2217,16 +2227,12 @@ void SketchWidget::dropItemEvent(QDropEvent *event) {
 	}
 
 	if (itemType == ModelPart::CopperFill) {
-		m_undoStack->waitPushTemporary(parentCommand, 10);
+		m_undoStack->waitPushTemporary(parentCommand, delay);
 	}
 	else {
-		m_undoStack->waitPush(parentCommand, 10);
+		m_undoStack->waitPush(parentCommand, delay);
 	}
-
-
-	event->acceptProposedAction();
-
-	Q_EMIT dropSignal(event->position().toPoint());
+	return fromID;
 }
 
 SelectItemCommand* SketchWidget::stackSelectionState(bool pushIt, QUndoCommand * parentCommand) {
@@ -8344,6 +8350,24 @@ void SketchWidget::setKeyboardCursor(ConnectorItem * connectorItem) {
 }
 
 void SketchWidget::drawKeyboardCursor(QPainter * painter) {
+	if (!m_keyboardPreviewBody.isEmpty() || !m_keyboardPreviewPins.isEmpty()) {
+		painter->save();
+		QPen line(Qt::white, 5);
+		line.setCosmetic(true);
+		painter->setPen(line);
+		painter->drawPolygon(m_keyboardPreviewBody);
+		line.setColor(Qt::black);
+		line.setWidth(2);
+		line.setStyle(Qt::DashLine);
+		painter->setPen(line);
+		painter->drawPolygon(m_keyboardPreviewBody);
+		line.setStyle(Qt::SolidLine);
+		painter->setPen(line);
+		painter->setBrush(Qt::white);
+		for (const QPointF & pin : m_keyboardPreviewPins) painter->drawEllipse(pin, 3, 3);
+		painter->restore();
+	}
+
 	if (m_keyboardCursor == nullptr) return;
 
 	const QRectF hole = m_keyboardCursor->sceneBoundingRect();

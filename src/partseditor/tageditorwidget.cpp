@@ -224,6 +224,7 @@ TagChip::TagChip(const QString & tag, QWidget * parent) : QFrame(parent), m_tag(
 	remove->setCursor(Qt::ArrowCursor);
 	remove->setFocusPolicy(Qt::NoFocus);
 	remove->setToolTip(tr("Remove this tag"));
+	remove->setAccessibleName(tr("Remove tag %1").arg(tag));
 	remove->setAutoRaise(true);
 	connect(remove, &QToolButton::clicked, this, [this]() { Q_EMIT removeRequested(this); });
 	layout->addWidget(remove);

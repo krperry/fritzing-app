@@ -224,6 +224,7 @@ QWidget * PrefsDialog::createAutosaveForm() {
 	spinBox->setMaximum(60);
 	spinBox->setValue(MainWindow::AutosaveTimeoutMinutes);
 	spinBox->setMaximumWidth(80);
+	spinBox->setAccessibleName(tr("Autosave interval, minutes"));
 	zhlayout->addWidget(spinBox);
 
 	auto * label = new QLabel(tr("minutes"));
@@ -247,6 +248,7 @@ QWidget * PrefsDialog::createLanguageForm(QFileInfoList & languages)
 
 	auto* comboBox = new QComboBox(this);
 	m_translatorListModel = new TranslatorListModel(languages, this);
+	comboBox->setAccessibleName(tr("Language"));
 	comboBox->setModel(m_translatorListModel);
 	comboBox->setCurrentIndex(m_translatorListModel->findIndex(m_name));
 	connect(comboBox, SIGNAL(currentIndexChanged(int)), this, SLOT(changeLanguage(int)));
@@ -283,6 +285,7 @@ QWidget* PrefsDialog::createColorForm()
 	QColor connectedColor = ItemBase::connectedColor();
 	m_connectedColorLabel = new QLabel(QString("%1").arg(connectedColor.name()), this);
 	auto * pb1 = new QPushButton(tr("%1 (click to change...)").arg(""), this);
+	pb1->setAccessibleName(tr("Change connected highlight color"));
 	connect(pb1, SIGNAL(clicked()), this, SLOT(setConnectedColor()));
 	m_connectedColorLabel->setPalette(QPalette(connectedColor));
 	m_connectedColorLabel->setAutoFillBackground(true);
@@ -305,6 +308,7 @@ QWidget* PrefsDialog::createColorForm()
 	QColor unconnectedColor = ItemBase::unconnectedColor();
 	m_unconnectedColorLabel = new QLabel(QString("%1").arg(unconnectedColor.name()), this);
 	auto * pb2 = new QPushButton(tr("%1 (click to change...)").arg(""), this);
+	pb2->setAccessibleName(tr("Change unconnected highlight color"));
 	connect(pb2, SIGNAL(clicked()), this, SLOT(setUnconnectedColor()));
 	m_unconnectedColorLabel->setPalette(QPalette(unconnectedColor));
 	m_unconnectedColorLabel->setAutoFillBackground(true);
@@ -376,11 +380,13 @@ QWidget* PrefsDialog::createProgrammerForm(QList<Platform *> platforms) {
 		locationLayout->addSpacing(SPACING);
 
 		auto * locationLE = new QLineEdit(locationFrame);
+		locationLE->setAccessibleName(tr("%1 location").arg(platform->getName()));
 		locationLE->setText(platform->getCommandLocation());
 		locationLayout->addWidget(locationLE);
 		m_programmerLEs.insert(platform->getName(), locationLE);
 
 		auto * locateBtn = new QPushButton(tr("..."),locationFrame);
+		locateBtn->setAccessibleName(tr("Browse for %1").arg(platform->getName()));
 		locationLayout->addWidget(locateBtn);
 		locateBtn->setProperty("platform", platform->getName());
 		connect(locateBtn, SIGNAL(clicked()), this, SLOT(chooseProgrammer()));
