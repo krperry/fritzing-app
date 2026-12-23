@@ -41,7 +41,12 @@ public:
 
 	// why the parts cannot be arranged, if they cannot
 	QString problem() const { return m_problem; }
-	void keepBoardSize() { m_canResize = false; }
+	QSizeF boardSize() const { return m_oldSize; }		// in millimeters
+	// the size to make the board; if it is not set, as small as possible
+	void setBoardSize(const QSizeF & size) { m_wanted = size; }
+	bool hasWantedSize() const { return m_wanted.isValid(); }
+	// about the smallest board the parts fit on
+	QSizeF smallestSize() const;
 	// looks for a layout with this many millimeters between parts
 	bool find(double gap);
 	// moves the parts, as one step that can be undone; this also removes traces
@@ -50,6 +55,7 @@ public:
 	QString summary() const;
 
 protected:
+	void spread();
 	void placeLabels(QUndoStack * undoStack);
 
 	PCBSketchWidget * m_pcb;
@@ -61,7 +67,7 @@ protected:
 	QSizeF m_oldSize;
 	QSizeF m_newSize;
 	QString m_problem;
-	bool m_canResize = true;
+	QSizeF m_wanted;
 	int m_locked = 0;
 };
 

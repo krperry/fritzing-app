@@ -18,7 +18,6 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 ********************************************************************/
 
-#include <QCheckBox>
 #include <QtCore>
 
 #include <QSvgGenerator>
@@ -38,6 +37,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "accessibility/boardfiles.h"
 #include "accessibility/breadboardgridpanel.h"
 #include "accessibility/circuittextdialog.h"
+#include "accessibility/arrangedialog.h"
 #include "accessibility/partarrangement.h"
 #include "accessibility/partmakerdialog.h"
 #include "accessibility/pcbtext.h"
@@ -2056,7 +2056,10 @@ bool MainWindow::arrangeAndRoute(PartArrangement & arrangement, QStringList & wr
 		if (found) arrangement.apply(m_undoStack);
 		QApplication::restoreOverrideCursor();
 		if (!found) {
-			if (wrong.isEmpty()) wrong << tr("The parts do not fit on the board.");
+			if (!wrong.isEmpty()) break;		// they fitted when they were closer
+			const QSizeF smallest = arrangement.smallestSize();
+			wrong << tr("The parts do not fit on a board of that size.");
+			if (smallest.isValid()) wrong << tr("The smallest board Fritzing found for them is %1 by %2 millimeters.").arg(smallest.width()).arg(smallest.height());
 			break;
 		}
 		wrong.clear();
@@ -2076,14 +2079,11 @@ void MainWindow::arrangeParts()
 		return;
 	}
 	const bool traces = m_pcbGraphicsView->hasTraces();
-	QMessageBox box(QMessageBox::Question, title, traces ? tr("Arranging the parts removes the copper traces. Go on?") : tr("Move the parts closer together, and fit the board around them?"),
-					QMessageBox::Yes | QMessageBox::No, this);
-	box.setInformativeText(tr("Locked parts do not move. One undo puts everything back."));
-	box.setDefaultButton(traces ? QMessageBox::No : QMessageBox::Yes);
-	auto * keepSize = new QCheckBox(tr("Keep the board the size it is now"), &box);
-	box.setCheckBox(keepSize);
-	if (box.exec() != QMessageBox::Yes) return;
-	if (keepSize->isChecked()) arrangement.keepBoardSize();
+	const QString text = (traces ? tr("This moves the parts closer together and removes the copper traces.") : tr("This moves the parts closer together."))
+		+ " " + tr("Locked parts do not move. One undo puts everything back.");
+	ArrangeDialog dialog(title, text, arrangement.boardSize(), false, this);
+	if (dialog.exec() != QDialog::Accepted) return;
+	arrangement.setBoardSize(dialog.boardSize());
 
 	const int undoIndex = m_undoStack->index();
 	QStringList wrong;
@@ -2094,7 +2094,7 @@ void MainWindow::arrangeParts()
 			+ tr("Fritzing tested that this layout can be routed, and then took the test traces away. Make PCB, in the same menu, makes the finished board."));
 	}
 	else if (stopped) tellAboutBoard(title, tr("Stopped. The board is as it was before."));
-	else tellAboutBoard(title, tr("Fritzing did not find a layout that it could route, so the board is as it was before.") + "\n- " + wrong.join("\n- "));
+	else tellAboutBoard(title, tr("The parts could not be arranged, so the board is as it was before.") + "\n- " + wrong.join("\n- "));
 }
 
 void MainWindow::makePcb()
@@ -2133,18 +2133,12 @@ void MainWindow::makePcb()
 	}
 	bool arrange = false;
 	if (canArrange) {
-		QMessageBox box(QMessageBox::Question, title, ready ? tr("Arrange the parts first, to make the board smaller?") : tr("Some parts are not on the board. Arrange the parts so that they all fit?"),
-						QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, this);
-		box.setInformativeText(ready ? tr("Yes moves the parts and fits the board around them. No leaves them where they are. Locked parts never move.")
-									 : tr("The board cannot be made until every part is on it. Locked parts never move."));
-		if (!ready) box.setStandardButtons(QMessageBox::Yes | QMessageBox::Cancel);
-		auto * keepSize = new QCheckBox(tr("Keep the board the size it is now"), &box);
-		box.setCheckBox(keepSize);
-		box.setDefaultButton(QMessageBox::Yes);
-		const int answer = box.exec();
-		if (answer != QMessageBox::Yes && answer != QMessageBox::No) return;
-		arrange = answer == QMessageBox::Yes;
-		if (keepSize->isChecked()) arrangement.keepBoardSize();
+		const QString text = ready ? tr("The parts can be arranged before the board is routed. Locked parts do not move.")
+								   : tr("Some parts are not on the board, so the parts have to be arranged. Locked parts do not move.");
+		ArrangeDialog dialog(title, text, arrangement.boardSize(), ready, this);
+		if (dialog.exec() != QDialog::Accepted) return;
+		arrange = !dialog.leaveParts();
+		arrangement.setBoardSize(dialog.boardSize());
 	}
 
 	QStringList wrong;
@@ -2155,7 +2149,7 @@ void MainWindow::makePcb()
 		return;
 	}
 	if (!good) {
-		tellAboutBoard(title, tr("The board could not be routed, so it was put back as it was before.") + "\n\n"
+		tellAboutBoard(title, tr("The board could not be made, so it was put back as it was before.") + "\n\n"
 			+ tr("The best try still had these problems:") + "\n- " + wrong.join("\n- ") + "\n\n"
 			+ (arrange ? tr("You can try again without arranging the parts.") : tr("More space between the parts, or a bigger board, can help.")));
 		return;

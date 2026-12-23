@@ -15,6 +15,7 @@
 
 HEADERS += \
 src/accessibility/announce.h \
+src/accessibility/arrangedialog.h \
 src/accessibility/boardarranger.h \
 src/accessibility/boardfiles.h \
 src/accessibility/breadboardgridmodel.h \
@@ -39,6 +40,7 @@ src/accessibility/tone.h
 
 SOURCES += \
 src/accessibility/announce.cpp \
+src/accessibility/arrangedialog.cpp \
 src/accessibility/boardarranger.cpp \
 src/accessibility/boardfiles.cpp \
 src/accessibility/breadboardgridmodel.cpp \

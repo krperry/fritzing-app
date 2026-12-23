@@ -39,6 +39,9 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cmath>
 
+static constexpr double SmallestGap = 2;		// millimeters between parts
+static constexpr double MostSpread = 1.5;		// more would make the traces long
+
 static double toMM(double sceneUnits) { return GraphicsUtils::pixels2mm(sceneUnits, GraphicsUtils::SVGDPI); }
 static double toScene(double mm) { return GraphicsUtils::mm2pixels(mm); }
 static QString number(double value) { return QString::number(std::round(value * 10) / 10); }
@@ -115,19 +118,55 @@ PartArrangement::PartArrangement(PCBSketchWidget * pcb, const PcbText & text) : 
 	}
 }
 
+// boards are made in half millimeters
+static QSizeF roundedUp(const QSizeF & size)
+{
+	return QSizeF(std::ceil(size.width() * 2) / 2, std::ceil(size.height() * 2) / 2);
+}
+
+QSizeF PartArrangement::smallestSize() const
+{
+	BoardArranger arranger = m_before;
+	arranger.gap = SmallestGap;
+	return arranger.arrange() ? roundedUp(arranger.boardSize()) : QSizeF();
+}
+
 bool PartArrangement::find(double gap)
 {
+	if (!m_problem.isEmpty()) return false;
 	m_after = m_before;
 	m_after.gap = gap;
-	if (!m_canResize) m_after.largest = m_oldSize;
-	if (!m_problem.isEmpty() || !m_after.arrange()) return false;
-	const QSizeF size = m_after.boardSize();
-	if (!m_canResize && std::none_of(m_after.parts.begin(), m_after.parts.end(), [](const BoardArranger::Part & part) { return part.fixed; })) {
-		const QPointF middle((m_oldSize.width() - size.width()) / 2, (m_oldSize.height() - size.height()) / 2);
-		for (BoardArranger::Part & part : m_after.parts) part.center += middle;
+	m_after.largest = m_wanted;
+	if (!m_after.arrange()) {
+		// it looks in a different way if there is no limit
+		m_after.largest = QSizeF();
+		if (!m_wanted.isValid() || !m_after.arrange()) return false;
+		const QSizeF size = roundedUp(m_after.boardSize());
+		if (size.width() > m_wanted.width() || size.height() > m_wanted.height()) return false;
 	}
-	m_newSize = m_canResize ? QSizeF(std::ceil(size.width() * 2) / 2, std::ceil(size.height() * 2) / 2) : m_oldSize;
+	if (m_wanted.isValid()) spread();
+	m_newSize = m_wanted.isValid() ? m_wanted : roundedUp(m_after.boardSize());
 	return true;
+}
+
+void PartArrangement::spread()
+{
+	// Use some of the room that is left over, and put the parts in the middle.
+	// Moving everything apart by the same amount cannot make parts touch.
+	QRectF used;
+	for (const BoardArranger::Part & part : m_after.parts) {
+		if (part.fixed) return;
+		const QSizeF size = part.turns % 2 != 0 ? part.size.transposed() : part.size;
+		used |= QRectF(part.center - QPointF(size.width() / 2, size.height() / 2), size);
+	}
+	if (used.isEmpty()) return;
+	const double x = std::clamp((m_wanted.width() - 2 * m_after.gap) / used.width(), 1.0, MostSpread);
+	const double y = std::clamp((m_wanted.height() - 2 * m_after.gap) / used.height(), 1.0, MostSpread);
+	const QPointF middle(m_wanted.width() / 2, m_wanted.height() / 2);
+	for (BoardArranger::Part & part : m_after.parts) {
+		const QPointF from = part.center - used.center();
+		part.center = middle + QPointF(from.x() * x, from.y() * y);
+	}
 }
 
 void PartArrangement::apply(QUndoStack * undoStack)
@@ -214,7 +253,7 @@ QString PartArrangement::summary() const
 {
 	QStringList lines;
 	const int percent = int(std::round(100 * m_newSize.width() * m_newSize.height() / (m_oldSize.width() * m_oldSize.height())));
-	if (!m_canResize) lines << tr("The board is still %1 by %2 millimeters.").arg(number(m_oldSize.width()), number(m_oldSize.height()));
+	if (m_newSize == m_oldSize) lines << tr("The board is still %1 by %2 millimeters.").arg(number(m_oldSize.width()), number(m_oldSize.height()));
 	else lines << tr("The board is now %1 by %2 millimeters. It was %3 by %4. That is %5 percent of the area it had.")
 		.arg(number(m_newSize.width()), number(m_newSize.height()), number(m_oldSize.width()), number(m_oldSize.height())).arg(percent);
 	lines << tr("Straight lines between connected pins now add up to %1 millimeters. They were %2.").arg(std::round(m_after.connectionLength())).arg(std::round(m_before.connectionLength()));
