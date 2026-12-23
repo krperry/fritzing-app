@@ -170,12 +170,29 @@ QString PcbText::namesOf(const QList<ConnectorItem *> & pins)
 	return names.join(", ");
 }
 
-QStringList PcbText::partProblems() const
+QList<QList<ConnectorItem *>> PcbText::nets() const
+{
+	QList<QList<ConnectorItem *>> result;
+	for (const Net & net : m_nets) {
+		QList<ConnectorItem *> pins;
+		for (const QList<ConnectorItem *> & piece : net.pieces) pins << piece;
+		result << pins;
+	}
+	return result;
+}
+
+QStringList PcbText::missingShapes() const
 {
 	QStringList result;
 	Q_FOREACH (ItemBase * part, m_withoutShape) {
 		result << tr("%1 has no circuit board shape, so it cannot be on the board.").arg(BreadboardGridModel::partName(part));
 	}
+	return result;
+}
+
+QStringList PcbText::partProblems() const
+{
+	QStringList result;
 	if (m_boards.count() != 1) return result;
 	Q_FOREACH (ItemBase * part, m_parts) {
 		if (isOnBoard(part)) continue;
@@ -207,11 +224,16 @@ QStringList PcbText::problems() const
 
 QStringList PcbText::problemsBeforeRouting() const
 {
+	return problemsBeforeArranging() + partProblems();
+}
+
+QStringList PcbText::problemsBeforeArranging() const
+{
 	QStringList result;
 	if (m_boards.isEmpty()) result << tr("There is no circuit board in this sketch.");
 	else if (m_boards.count() > 1) result << tr("There are %1 circuit boards. This report can only check a sketch with one.").arg(m_boards.count());
 	if (m_parts.isEmpty()) result << tr("There are no parts on the board.");
-	result << partProblems();
+	result << missingShapes();
 	return result;
 }
 

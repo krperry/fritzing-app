@@ -47,9 +47,12 @@ public:
 	// what must be put right before the board is made
 	QStringList problems() const;
 	QStringList problemsBeforeRouting() const;
+	QStringList problemsBeforeArranging() const;		// arranging can put parts on the board
 	// the design check calls a trace "Wire1350"; this says what it joins
 	QStringList withTraceNames(const QStringList & messages) const;
 	const QList<ItemBase *> & parts() const { return m_parts; }
+	QList<QList<ConnectorItem *>> nets() const;
+	static QRectF partRect(ItemBase * part);
 
 protected:
 	// pins that should be joined, in groups that copper already joins
@@ -65,8 +68,8 @@ protected:
 	QString boardText() const;
 	int holeCount() const;
 
+	QStringList missingShapes() const;
 	bool isOnBoard(ItemBase * part) const;
-	static QRectF partRect(ItemBase * part);
 	static QString titleOf(ItemBase * part);
 	static QString namesOf(const QList<ConnectorItem *> & pins);
 

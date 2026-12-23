@@ -114,6 +114,7 @@ public:
 	virtual bool attachedToTopLayer(ConnectorItem *);
 	virtual bool attachedToBottomLayer(ConnectorItem *);
 	bool hasTraces();
+	void deleteItems(QSet<ItemBase *> items);		// at once, unlike deleteSelected
 	QHash<QString, QString> getAutorouterSettings();
 	void setAutorouterSettings(QHash<QString, QString> &);
 	void getDefaultViaSize(QString & ringThickness, QString & holeSize);

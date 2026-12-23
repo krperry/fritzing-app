@@ -1667,6 +1667,7 @@ void MainWindow::createTraceMenus()
 	m_pcbTraceMenu->addAction(m_newAutorouteAct);
 	m_pcbTraceMenu->addAction(m_newDesignRulesCheckAct);
 	if (m_breadboardGridPanel != nullptr) {
+		m_pcbTraceMenu->addAction(m_arrangePartsAct);
 		m_pcbTraceMenu->addAction(m_makePcbAct);
 		m_pcbTraceMenu->addAction(m_pcbReportAct);
 		m_pcbTraceMenu->addAction(m_saveBoardFilesAct);
@@ -1723,6 +1724,7 @@ void MainWindow::createTraceMenus()
 	m_breadboardTraceMenu->addAction(m_showUnroutedAct);
 	m_breadboardTraceMenu->addAction(m_selectAllWiresAct);
 	if (m_breadboardGridPanel != nullptr) {
+		m_breadboardTraceMenu->addAction(m_arrangePartsAct);
 		m_breadboardTraceMenu->addAction(m_makePcbAct);
 		m_breadboardTraceMenu->addAction(m_pcbReportAct);
 		m_breadboardTraceMenu->addAction(m_saveBoardFilesAct);
@@ -3007,6 +3009,10 @@ void MainWindow::createTraceMenuActions() {
 	m_makePartAct = new QAction(tr("Make a Part..."), this);
 	m_makePartAct->setStatusTip(tr("Make a simple new part by typing its measurements"));
 	connect(m_makePartAct, &QAction::triggered, this, &MainWindow::makePart);
+
+	m_arrangePartsAct = new QAction(tr("Arrange Parts..."), this);
+	m_arrangePartsAct->setStatusTip(tr("Move the parts closer together on the circuit board, and fit the board around them"));
+	connect(m_arrangePartsAct, &QAction::triggered, this, &MainWindow::arrangeParts);
 
 	m_makePcbAct = new QAction(tr("Make PCB..."), this);
 	m_makePcbAct->setStatusTip(tr("Route the circuit board, check it, and save one zip file for a board maker"));

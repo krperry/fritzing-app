@@ -26,6 +26,7 @@ src/accessibility/controlnames.h \
 src/accessibility/focusoutline.h \
 src/accessibility/heldpart.h \
 src/accessibility/keyboardhelpdialog.h \
+src/accessibility/partarrangement.h \
 src/accessibility/partchooserdialog.h \
 src/accessibility/partmaker.h \
 src/accessibility/partmakerdialog.h \
@@ -48,6 +49,7 @@ src/accessibility/circuittextdialog.cpp \
 src/accessibility/controlnames.cpp \
 src/accessibility/focusoutline.cpp \
 src/accessibility/keyboardhelpdialog.cpp \
+src/accessibility/partarrangement.cpp \
 src/accessibility/partchooserdialog.cpp \
 src/accessibility/partmaker.cpp \
 src/accessibility/partmakerdialog.cpp \

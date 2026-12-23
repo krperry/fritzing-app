@@ -18,6 +18,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 ********************************************************************/
 
+#include <QCheckBox>
 #include <QtCore>
 
 #include <QSvgGenerator>
@@ -37,6 +38,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "accessibility/boardfiles.h"
 #include "accessibility/breadboardgridpanel.h"
 #include "accessibility/circuittextdialog.h"
+#include "accessibility/partarrangement.h"
 #include "accessibility/partmakerdialog.h"
 #include "accessibility/pcbtext.h"
 #include "debugdialog.h"
@@ -2010,46 +2012,14 @@ void MainWindow::writeBoardFiles(const QString & title, const QString & done)
 		 + "\n\n" + summary + "\n\n" + tr("Fritzing cannot tell if the circuit itself works, so try it on a breadboard before you order."));
 }
 
-void MainWindow::makePcb()
+bool MainWindow::routeAndCheck(const QList<double> & extras, QStringList & wrong, bool & stopped)
 {
-	const QString title = tr("Make PCB");
-	const QString sketch = QFileInfo(m_fwFilename).completeBaseName();
-	const PcbText start(m_pcbGraphicsView, m_breadboardGraphicsView);
-	if (!start.problemsBeforeRouting().isEmpty()) {
-		tellAboutBoard(title, tr("The board was not made, because something has to be put right first.") + "\n\n" + start.report(sketch));
-		return;
-	}
-
-	// a board that is already good stays exactly as it is
-	bool finished = true;
-	bool good = false;
-	if (start.problems().isEmpty()) {
-		inPcbView([&]() { good = newDesignRulesCheck(false, &finished).isEmpty() && finished; });
-		if (!finished) {
-			tellAboutBoard(title, tr("Stopped. Nothing was changed."));
-			return;
-		}
-	}
-	if (good) {
-		writeBoardFiles(title, tr("The board was already finished, so its traces were not changed."));
-		return;
-	}
-
-	if (m_pcbGraphicsView->hasTraces()) {
-		QMessageBox box(QMessageBox::Question, title, tr("This board already has copper traces. Replace them with new ones?"), QMessageBox::Yes | QMessageBox::No, this);
-		box.setInformativeText(tr("Traces that you excluded from the autorouter are kept. One undo brings the old ones back."));
-		box.setDefaultButton(QMessageBox::No);
-		if (box.exec() != QMessageBox::Yes) return;
-	}
-
 	// The autorouter can leave copper slightly closer than the space it was
 	// asked for, so ask for more than the design check wants.
 	QHash<QString, QString> settings = m_pcbGraphicsView->getAutorouterSettings();
 	const double wanted = m_pcbGraphicsView->getKeepout() * 1000 / GraphicsUtils::SVGDPI;
 	const int undoIndex = m_undoStack->index();
-	const QList<double> extras { 4, 6, 10, 2 };
-	QStringList wrong;
-	bool stopped = false;
+	bool good = false;
 	inPcbView([&]() {
 		for (int i = 0; i < extras.count() && !good && !stopped; i++) {
 			Accessibility::announce(this, i == 0 ? tr("Routing the board") : tr("Trying again, attempt %1 of %2").arg(i + 1).arg(extras.count()));
@@ -2060,6 +2030,7 @@ void MainWindow::makePcb()
 				stopped = true;
 				break;
 			}
+			bool finished = true;
 			const PcbText routed(m_pcbGraphicsView, m_breadboardGraphicsView);
 			QStringList found = routed.problems();
 			if (found.isEmpty()) {
@@ -2071,17 +2042,126 @@ void MainWindow::makePcb()
 			if (!good) m_undoStack->setIndex(undoIndex);
 		}
 	});
+	return good;
+}
+
+bool MainWindow::arrangeAndRoute(PartArrangement & arrangement, QStringList & wrong, bool & stopped)
+{
+	// a layout is only good if it can be routed; if not, leave more space
+	const int undoIndex = m_undoStack->index();
+	Q_FOREACH (double gap, QList<double>({ 2, 2.75, 4 })) {
+		Accessibility::announce(this, gap == 2 ? tr("Arranging the parts") : tr("Arranging the parts with more space"));
+		QApplication::setOverrideCursor(Qt::WaitCursor);
+		const bool found = arrangement.find(gap);
+		if (found) arrangement.apply(m_undoStack);
+		QApplication::restoreOverrideCursor();
+		if (!found) {
+			if (wrong.isEmpty()) wrong << tr("The parts do not fit on the board.");
+			break;
+		}
+		wrong.clear();
+		if (routeAndCheck({ 4, 6 }, wrong, stopped)) return true;
+		m_undoStack->setIndex(undoIndex);
+		if (stopped) break;
+	}
+	return false;
+}
+
+void MainWindow::arrangeParts()
+{
+	const QString title = tr("Arrange Parts");
+	PartArrangement arrangement(m_pcbGraphicsView, PcbText(m_pcbGraphicsView, m_breadboardGraphicsView));
+	if (!arrangement.problem().isEmpty()) {
+		tellAboutBoard(title, tr("The parts cannot be arranged.") + "\n\n" + arrangement.problem());
+		return;
+	}
+	const bool traces = m_pcbGraphicsView->hasTraces();
+	QMessageBox box(QMessageBox::Question, title, traces ? tr("Arranging the parts removes the copper traces. Go on?") : tr("Move the parts closer together, and fit the board around them?"),
+					QMessageBox::Yes | QMessageBox::No, this);
+	box.setInformativeText(tr("Locked parts do not move. One undo puts everything back."));
+	box.setDefaultButton(traces ? QMessageBox::No : QMessageBox::Yes);
+	auto * keepSize = new QCheckBox(tr("Keep the board the size it is now"), &box);
+	box.setCheckBox(keepSize);
+	if (box.exec() != QMessageBox::Yes) return;
+	if (keepSize->isChecked()) arrangement.keepBoardSize();
+
+	const int undoIndex = m_undoStack->index();
+	QStringList wrong;
+	bool stopped = false;
+	if (arrangeAndRoute(arrangement, wrong, stopped)) {
+		m_undoStack->setIndex(undoIndex + 1);		// the traces were only a test
+		tellAboutBoard(title, tr("The parts are arranged. One undo puts them back.") + "\n\n" + arrangement.summary() + "\n\n"
+			+ tr("Fritzing tested that this layout can be routed, and then took the test traces away. Make PCB, in the same menu, makes the finished board."));
+	}
+	else if (stopped) tellAboutBoard(title, tr("Stopped. The board is as it was before."));
+	else tellAboutBoard(title, tr("Fritzing did not find a layout that it could route, so the board is as it was before.") + "\n- " + wrong.join("\n- "));
+}
+
+void MainWindow::makePcb()
+{
+	const QString title = tr("Make PCB");
+	const QString sketch = QFileInfo(m_fwFilename).completeBaseName();
+	const PcbText start(m_pcbGraphicsView, m_breadboardGraphicsView);
+	const bool ready = start.problemsBeforeRouting().isEmpty();
+	PartArrangement arrangement(m_pcbGraphicsView, start);
+	const bool canArrange = arrangement.problem().isEmpty();
+	if (!ready && !canArrange) {
+		tellAboutBoard(title, tr("The board was not made, because something has to be put right first.") + "\n\n" + start.report(sketch));
+		return;
+	}
+
+	// a board that is already good stays exactly as it is
+	if (start.problems().isEmpty()) {
+		bool finished = true;
+		bool good = false;
+		inPcbView([&]() { good = newDesignRulesCheck(false, &finished).isEmpty() && finished; });
+		if (!finished) {
+			tellAboutBoard(title, tr("Stopped. Nothing was changed."));
+			return;
+		}
+		if (good) {
+			writeBoardFiles(title, tr("The board was already finished, so its traces were not changed."));
+			return;
+		}
+	}
+
+	if (m_pcbGraphicsView->hasTraces()) {
+		QMessageBox box(QMessageBox::Question, title, tr("This board already has copper traces. Replace them with new ones?"), QMessageBox::Yes | QMessageBox::No, this);
+		box.setInformativeText(tr("Traces that you excluded from the autorouter are kept. You can undo this."));
+		box.setDefaultButton(QMessageBox::No);
+		if (box.exec() != QMessageBox::Yes) return;
+	}
+	bool arrange = false;
+	if (canArrange) {
+		QMessageBox box(QMessageBox::Question, title, ready ? tr("Arrange the parts first, to make the board smaller?") : tr("Some parts are not on the board. Arrange the parts so that they all fit?"),
+						QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, this);
+		box.setInformativeText(ready ? tr("Yes moves the parts and fits the board around them. No leaves them where they are. Locked parts never move.")
+									 : tr("The board cannot be made until every part is on it. Locked parts never move."));
+		if (!ready) box.setStandardButtons(QMessageBox::Yes | QMessageBox::Cancel);
+		auto * keepSize = new QCheckBox(tr("Keep the board the size it is now"), &box);
+		box.setCheckBox(keepSize);
+		box.setDefaultButton(QMessageBox::Yes);
+		const int answer = box.exec();
+		if (answer != QMessageBox::Yes && answer != QMessageBox::No) return;
+		arrange = answer == QMessageBox::Yes;
+		if (keepSize->isChecked()) arrangement.keepBoardSize();
+	}
+
+	QStringList wrong;
+	bool stopped = false;
+	const bool good = arrange ? arrangeAndRoute(arrangement, wrong, stopped) : routeAndCheck({ 4, 6, 10, 2 }, wrong, stopped);
 	if (stopped) {
 		tellAboutBoard(title, tr("Stopped. The board is as it was before."));
 		return;
 	}
 	if (!good) {
 		tellAboutBoard(title, tr("The board could not be routed, so it was put back as it was before.") + "\n\n"
-			+ tr("Fritzing tried %1 times. The best try still had these problems:").arg(extras.count()) + "\n- " + wrong.join("\n- ") + "\n\n"
-			+ tr("More space between the parts, or a bigger board, can help."));
+			+ tr("The best try still had these problems:") + "\n- " + wrong.join("\n- ") + "\n\n"
+			+ (arrange ? tr("You can try again without arranging the parts.") : tr("More space between the parts, or a bigger board, can help.")));
 		return;
 	}
-	writeBoardFiles(title, tr("The board is routed. One undo takes the new traces away."));
+	writeBoardFiles(title, arrange ? tr("The parts are arranged and the board is routed. One undo takes the traces away, and a second puts the parts back.") + "\n\n" + arrangement.summary()
+								   : tr("The board is routed. One undo takes the new traces away."));
 }
 
 void MainWindow::makePart()

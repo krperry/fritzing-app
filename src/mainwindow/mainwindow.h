@@ -241,6 +241,8 @@ public:
 	void tellAboutBoard(const QString & title, const QString & text);
 	void inPcbView(const std::function<void()> & work);
 	void writeBoardFiles(const QString & title, const QString & done);
+	bool routeAndCheck(const QList<double> & extras, QStringList & wrong, bool & stopped);
+	bool arrangeAndRoute(class PartArrangement & arrangement, QStringList & wrong, bool & stopped);
 	void setInitialTab(int);
 	void noSchematicConversion();
 	QString getExportBOM_CSV();
@@ -547,6 +549,7 @@ protected:
 	void exportToGerber();
 	void saveBoardFiles();
 	void makePcb();
+	void arrangeParts();
 	void makePart();
 	void exportBOM();
 	void exportBOM_CSV();
@@ -965,6 +968,7 @@ protected:
 	QAction *m_pcbReportAct = nullptr;
 	QAction *m_saveBoardFilesAct = nullptr;
 	QAction *m_makePcbAct = nullptr;
+	QAction *m_arrangePartsAct = nullptr;
 	QAction *m_makePartAct = nullptr;
 	QAction *m_autorouterSettingsAct = nullptr;
 	QAction *m_fabQuoteAct = nullptr;

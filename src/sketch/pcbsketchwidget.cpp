@@ -2861,6 +2861,13 @@ bool PCBSketchWidget::hasTraces() {
 	return false;
 }
 
+void PCBSketchWidget::deleteItems(QSet<ItemBase *> items) {
+	if (items.isEmpty()) return;
+	auto * parentCommand = new QUndoCommand(tr("Delete %n item(s)", "", int(items.count())));
+	deleteAux(items, parentCommand, false);
+	m_undoStack->push(parentCommand);
+}
+
 QHash<QString, QString> PCBSketchWidget::getAutorouterSettings() {
 	return m_autorouterSettings;
 }
