@@ -26,6 +26,8 @@ the documentation can be updated. Add to it whenever something changes.
   keyboard is. It appears when Tab, F6 or the arrow keys are used to move
   around, and goes away at the next mouse click. Moving a part in the
   picture with the arrow keys does not make it appear.
+- **Help menu** has two new entries at the top: Keyboard Help (F1) and
+  Keyboard Tutorial (Shift+F1). F1 did nothing before.
 - **File menu, Export** has a new entry, Build Instructions as Text. It saves
   numbered steps for building the breadboard circuit by hand.
 - **Inspector:** after you type a value and press Enter, the keyboard stays on
@@ -88,10 +90,12 @@ The grid can now change the sketch. These keys only work inside it:
   the pitches are closer together. More current makes the beep louder, up to
   20 milliamps. Turning a potentiometer beeps the LEDs that it changes. When
   an LED turns off, its beep is short and soft; in a run over time there is no
-  beep for that. The beeps can be turned off in the grid's Enter menu. With
-  the grid closed there is no sound.
-- **When a run over time ends,** a summary is spoken. The Enter menu can also
-  play the first signal as sound then; this is off to begin with.
+  beep for that. With the grid closed there is no sound.
+- **When a run over time ends,** a summary is spoken.
+- **Speech and sound settings,** in the grid's Enter menu, choose how much is
+  said for each hole, if changes and the summary are spoken in a run over
+  time, and if LEDs and steps beep. They can also play the first signal of a
+  run as sound when it ends; this is off to begin with.
 - **If the circuit changes during a run started with Shift+X,** the run begins
   again from the start.
 - **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.
@@ -109,7 +113,7 @@ same as the Delete key in the picture.
 While a wire is being drawn, a thin line shows it in the picture. The
 finished wire is the same as one drawn with the mouse.
 
-A tutorial for building a circuit is in `add_parts.md`, with more on wires in
+A tutorial for building a circuit is in `tutorial.md`, with more on wires in
 `add_wires.md`.
 
 ## Names for screen readers

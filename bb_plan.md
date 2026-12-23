@@ -372,8 +372,11 @@ from the keyboard, and hear what happens, and find a fault by ear.
 
 ### Stage 6: finish for other users
 
-- Settings for how much is spoken
-- A help page listing the keys, and a short text tutorial
+- Done: settings for how much is spoken, in the Enter menu
+- Done: a help window listing the keys (F1) and the tutorial (Shift+F1)
+- Done: an installer for testers. Build Fritzing, then run
+  `tools\accessible_beta\make_beta.ps1 -Version beta1`. The installer goes in
+  `build\beta`. It needs Inno Setup 6 and Python
 - Testing by several blind users with different screen readers
 
 ### Stage 7: optional AI helper

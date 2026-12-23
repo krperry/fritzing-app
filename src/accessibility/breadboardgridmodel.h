@@ -30,6 +30,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <functional>
 
 #include "breadboardlayout.h"
+#include "speechsettings.h"
 #include "connectors/connectoritem.h"
 #include "items/itembase.h"
 
@@ -68,6 +69,7 @@ public:
 	QString connections(const QModelIndex & index) const;
 
 	// while a part is held, the holes are described by where it would go
+	void setHoleSpeech(SpeechSettings::HoleSpeech speech) { m_holeSpeech = speech; }
 	void setDescriber(const std::function<QString(const QModelIndex &)> & describer) { m_describer = describer; }
 
 	ConnectorItem * holeAt(const QPointF & scenePos) const;
@@ -105,6 +107,7 @@ protected:
 	QPersistentModelIndex m_prefixIndex;
 	QString m_prefix;
 	std::function<QString(const QModelIndex &)> m_describer;
+	SpeechSettings::HoleSpeech m_holeSpeech = SpeechSettings::HoleAndStrip;
 };
 
 #endif

@@ -5,7 +5,7 @@ reader. A wire is not in the parts search. You press W at one end, then W
 again at the other end.
 
 This builds a small circuit: a battery, a resistor and an LED. The steps for
-placing parts are explained in `add_parts.md`.
+placing parts are explained in `tutorial.md`.
 
 ## 1. Place the parts
 

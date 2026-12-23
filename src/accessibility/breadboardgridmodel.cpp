@@ -276,6 +276,9 @@ QString BreadboardGridModel::shortDescription(const QModelIndex & index) const
 
 	const QStringList here = attachments(hole);
 	result += ", " + (here.isEmpty() ? tr("empty") : here.join(", "));
+	if (m_holeSpeech == SpeechSettings::HoleOnly) return result;
+	const bool everything = m_holeSpeech == SpeechSettings::Everything;
+	if (everything) Q_FOREACH (ItemBase * part, partsAt(index)) result += ", " + part->title();
 
 	QStringList others;
 	Q_FOREACH (ConnectorItem * other, strip(hole)) {
@@ -284,8 +287,8 @@ QString BreadboardGridModel::shortDescription(const QModelIndex & index) const
 	others.removeDuplicates();
 	if (others.isEmpty()) return result;
 
-	const int extra = others.count() - MaxShortStripItems;
-	QString list = others.mid(0, MaxShortStripItems).join(", ");
+	const int extra = everything ? 0 : others.count() - MaxShortStripItems;
+	QString list = others.mid(0, everything ? -1 : MaxShortStripItems).join(", ");
 	if (extra > 0) list = tr("%1, and %2 more").arg(list).arg(extra);
 	const bool rail = m_layout.row(index.row()).rail;
 	return (rail ? tr("%1. Rail also has %2") : tr("%1. Strip also has %2")).arg(result, list);

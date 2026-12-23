@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>resources/zoomfactors.txt</file>
+        <file>resources/help/keyboard.md</file>
+        <file alias="resources/help/tutorial.md">tutorial.md</file>
         <file>resources/ratsnestcolors.xml</file>
         <file>resources/properties.xml</file>
         <file>resources/vias.xml</file>

@@ -72,6 +72,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "../processeventblocker.h"
 #include "../sketchtoolbutton.h"
 #include "../help/firsttimehelpdialog.h"
+#include "../accessibility/keyboardhelpdialog.h"
 #include "../connectors/debugconnectors.h"
 #include "mainwindow/fprobeactions.h"
 
@@ -634,6 +635,12 @@ void MainWindow::about()
 void MainWindow::tipsAndTricks()
 {
 	TipsAndTricks::showTipsAndTricks();
+}
+
+void MainWindow::showKeyboardHelp(QPointer<KeyboardHelpDialog> & dialog, const QString & title, const QString & path)
+{
+	if (dialog == nullptr) dialog = new KeyboardHelpDialog(title, path, this);
+	dialog->present();
 }
 
 void MainWindow::firstTimeHelp()
@@ -1338,6 +1345,16 @@ void MainWindow::createWindowMenuActions() {
 }
 
 void MainWindow::createHelpMenuActions() {
+	m_keyboardHelpAct = new QAction(tr("Keyboard Help"), this);
+	m_keyboardHelpAct->setShortcut(QKeySequence(Qt::Key_F1));
+	m_keyboardHelpAct->setStatusTip(tr("Show the keys for using Fritzing without a mouse"));
+	connect(m_keyboardHelpAct, &QAction::triggered, this, [this]() { showKeyboardHelp(m_keyboardHelp, tr("Keyboard Help"), ":/resources/help/keyboard.md"); });
+
+	m_keyboardTutorialAct = new QAction(tr("Keyboard Tutorial"), this);
+	m_keyboardTutorialAct->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F1));
+	m_keyboardTutorialAct->setStatusTip(tr("Build a first circuit step by step without a mouse"));
+	connect(m_keyboardTutorialAct, &QAction::triggered, this, [this]() { showKeyboardHelp(m_keyboardTutorial, tr("Keyboard Tutorial"), ":/resources/help/tutorial.md"); });
+
 	m_openHelpAct = new QAction(tr("Online Tutorials"), this);
 	m_openHelpAct->setShortcut(tr("Ctrl+?"));
 	m_openHelpAct->setStatusTip(tr("Open Fritzing help"));
@@ -1711,6 +1728,11 @@ void MainWindow::createTraceMenus()
 void MainWindow::createHelpMenu()
 {
 	m_helpMenu = menuBar()->addMenu(tr("&Help"));
+	if (m_breadboardGridPanel != nullptr) {
+		m_helpMenu->addAction(m_keyboardHelpAct);
+		m_helpMenu->addAction(m_keyboardTutorialAct);
+		m_helpMenu->addSeparator();
+	}
 	m_helpMenu->addAction(m_openHelpAct);
 	m_helpMenu->addAction(m_examplesAct);
 	m_helpMenu->addAction(m_partsRefAct);

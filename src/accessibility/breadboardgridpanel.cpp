@@ -25,6 +25,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "circuittext.h"
 #include "circuittextdialog.h"
 #include "partchooserdialog.h"
+#include "speechsettings.h"
 #include "tone.h"
 #include "connectors/connectoritem.h"
 #include "items/paletteitem.h"
@@ -63,8 +64,6 @@ static constexpr int CellWidth = 46;
 static constexpr int DetailsHeight = 90;
 static constexpr int MaxPinsSpoken = 4;
 static constexpr double SamePosition = 1;		// scene units
-static const QString TonesSetting = "breadboardGrid/ledTones";
-static const QString PlaySetting = "breadboardGrid/playFinishedRun";
 static constexpr int QuietTime = 3000;		// ms between messages while a run over time plays
 // as they are in the part files, so not translated
 static const QString SwitchStatus = "switch status", SwitchPressed = "Pressed", SwitchReleased = "Released";
@@ -496,8 +495,18 @@ void BreadboardGridPanel::hideEvent(QHideEvent * event)
 	QWidget::hideEvent(event);
 }
 
+void BreadboardGridPanel::showSpeechSettings()
+{
+	SpeechSettings dialog(window());
+	const bool changed = dialog.exec() == QDialog::Accepted;
+	refresh();
+	m_view->setFocus(Qt::OtherFocusReason);
+	if (changed) showMessage(tr("Settings saved"));
+}
+
 void BreadboardGridPanel::refresh()
 {
+	m_model->setHoleSpeech(SpeechSettings::holeSpeech());
 	updateBreadboards();
 	updateParts();
 }
@@ -1322,7 +1331,7 @@ void BreadboardGridPanel::showResults()
 			const QString all = (text + " " + now).trimmed();
 			showMessage(tr("%1. %2", "a time, and what happens then").arg(time, all.isEmpty() ? tr("No change.") : all));
 		}
-		else if (!text.isEmpty() && (!m_sinceSpoken.isValid() || m_sinceSpoken.elapsed() > QuietTime)) {
+		else if (!text.isEmpty() && SpeechSettings::speaksDuringRun() && (!m_sinceSpoken.isValid() || m_sinceSpoken.elapsed() > QuietTime)) {
 			// things can change faster than they can be said: the tones and
 			// the summary at the end tell the rest
 			m_sinceSpoken.start();
@@ -1404,7 +1413,7 @@ static double loudnessOf(double amps)
 
 void BreadboardGridPanel::beepLights(const QList<long> & on, bool goingOn, const QList<long> & off)
 {
-	if ((on.isEmpty() && off.isEmpty()) || !QSettings().value(TonesSetting, true).toBool()) return;
+	if ((on.isEmpty() && off.isEmpty()) || !SpeechSettings::beeps()) return;
 	if (m_beepTimer.isActive()) {
 		// let the LED before this one finish; going off is not worth the wait
 		for (long id : on) if (!m_waitingLights.contains(id)) m_waitingLights << id;
@@ -1438,7 +1447,7 @@ void BreadboardGridPanel::beepMoment(const QList<long> & goingOn)
 
 void BreadboardGridPanel::beepChannels() const
 {
-	if (!QSettings().value(TonesSetting, true).toBool()) return;
+	if (!SpeechSettings::beeps()) return;
 	// in the order they are spoken, and as many beeps as the channel's number
 	const TimedReadings readings(m_simulator, m_sketch);
 	const size_t step = m_simulator->currentStep();
@@ -1492,9 +1501,10 @@ void BreadboardGridPanel::timedRunFinished()
 		const TimedReadings readings(m_simulator, m_sketch);
 		const QStringList all = readings.describeAll();
 		const QString time = TimedReadings::seconds(m_simulator->timeNow());
-		if (all.isEmpty()) showMessage(tr("Finished at %1. There is no LED, voltmeter, buzzer or oscilloscope channel to follow. Press Q to hear what the circuit is doing.").arg(time));
+		if (!SpeechSettings::speaksSummary()) showMessage(tr("Finished at %1").arg(time));
+		else if (all.isEmpty()) showMessage(tr("Finished at %1. There is no LED, voltmeter, buzzer or oscilloscope channel to follow. Press Q to hear what the circuit is doing.").arg(time));
 		else showMessage(tr("Finished at %1. %2. Press H for the readings.").arg(time, all.join(". ")));
-		if (!all.isEmpty() && QSettings().value(PlaySetting, false).toBool()) TimedReadingsDialog::play(readings.signalList().first(), 3);
+		if (!all.isEmpty() && SpeechSettings::playsFinishedRun()) TimedReadingsDialog::play(readings.signalList().first(), 3);
 	});
 }
 
@@ -1677,17 +1687,11 @@ void BreadboardGridPanel::showMenu()
 			add(tr("Voltage and current here"), tr("V"), later([this]() { showReading(); }));
 		}
 		add(tr("Press or turn"), tr("U"), later([this]() { usePart(); }));
-		QAction * tones = menu.addAction(tr("Tones for LEDs and for steps in time"));
-		tones->setCheckable(true);
-		tones->setChecked(QSettings().value(TonesSetting, true).toBool());
-		connect(tones, &QAction::triggered, this, [](bool on) { QSettings().setValue(TonesSetting, on); });
-		QAction * play = menu.addAction(tr("Play the first signal as sound after a run over time"));
-		play->setCheckable(true);
-		play->setChecked(QSettings().value(PlaySetting, false).toBool());
-		connect(play, &QAction::triggered, this, [](bool on) { QSettings().setValue(PlaySetting, on); });
 		menu.addSeparator();
 	}
 	add(tr("&Go to hole..."), QKeySequence(Qt::CTRL | Qt::Key_G).toString(QKeySequence::NativeText), later([this]() { m_view->goToHole(); }));
+	add(tr("Speech and sound settin&gs..."), QString(), later([this]() { showSpeechSettings(); }));
+	add(tr("&Keyboard help"), QKeySequence(Qt::Key_F1).toString(QKeySequence::NativeText), later([this]() { Q_EMIT helpRequested(); }));
 	menu.setActiveAction(menu.actions().first());
 	menu.exec(m_view->viewport()->mapToGlobal(m_view->visualRect(index).bottomLeft()));
 	m_view->setFocus(Qt::OtherFocusReason);

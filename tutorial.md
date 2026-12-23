@@ -5,6 +5,19 @@ only the keyboard and a screen reader. It has a battery, a push button, a
 resistor, an LED and a buzzer. When you build the real one and press the
 button, the buzzer sounds and the LED lights.
 
+## Install and start
+
+1. Run the installer, `Fritzing-Accessible-Beta-beta1-Setup.exe`. If Windows
+   says that it does not know the publisher, choose **More info**, then **Run
+   anyway**.
+2. Open **Fritzing Accessible Beta** from the Start menu.
+3. Press **Ctrl+N** for a new sketch, then **Ctrl+Shift+B** for the Breadboard
+   Grid.
+
+You can also read this tutorial inside Fritzing. Press **Shift+F1** to open
+it, Escape to go back to the grid, and Shift+F1 again to carry on where you
+were. **F1** lists all the keys.
+
 ## Before you start
 
 You work in the Breadboard Grid. Press the letter keys on their own, without
@@ -30,8 +43,8 @@ The breadboard has columns 1 to 63 and rows A to J:
 
 ## Part 1: place the parts
 
-Start a new sketch and press Ctrl+Shift+B. You hear "Upper rails. Black. Rail
-Z 3, empty".
+In a new sketch, press Ctrl+Shift+B if you are not in the grid. You hear
+"Upper rails. Black. Rail Z 3, empty".
 
 ### The battery
 
@@ -160,8 +173,8 @@ To hear a fault, run the simulator and join the two rails with a wire, from Y6
 to Z6. It warns that the battery is overloaded. Press Ctrl+Z to undo it. Never
 do this with a real battery.
 
-If you do not want the tones, press Enter at any hole and turn off "Tones for
-LEDs and for steps in time".
+If you do not want the beeps, press Enter at any hole, choose "Speech and
+sound settings", and turn off "Beep for LEDs and for steps in time".
 
 ### A circuit that changes over time
 
@@ -169,8 +182,8 @@ Your button circuit stays the same until you press the button. To hear one
 that changes by itself, try the flasher that comes with Fritzing. It blinks
 two LEDs in turn.
 
-1. Press **Ctrl+O** and open `flipflop_led_flashing_circuit.fzz`. It is in
-   `sketches\core\Simulator\EN\trans`, inside the Fritzing folder.
+1. In the **File** menu, choose **Open Example**, then **All**, then
+   **FlipFlop Led Flashing**. The list is long, so press F to jump closer.
 2. In the grid, press **Shift+X**. It plays 10 seconds. You hear a beep each
    time an LED turns on. Each LED has its own pitch: LED1 is low and LED2 is
    higher. A brighter LED beeps louder.
@@ -265,5 +278,4 @@ Take the batteries out before you move anything.
 - **Alt+arrow keys:** jump from part to part.
 
 If you hear a warning when you put a part down, press Enter again to put it
-there anyway, or Escape to cancel. There is more about wires in
-`add_wires.md`.
+there anyway, or Escape to cancel. Press F1 for a list of all the keys.

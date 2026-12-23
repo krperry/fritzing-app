@@ -972,6 +972,11 @@ protected:
 	QAction *m_partsEditorHelpAct = nullptr;
 	QAction *m_tipsAndTricksAct = nullptr;
 	QAction *m_firstTimeHelpAct = nullptr;
+	QAction *m_keyboardHelpAct = nullptr;
+	QAction *m_keyboardTutorialAct = nullptr;
+	QPointer<class KeyboardHelpDialog> m_keyboardHelp;
+	QPointer<class KeyboardHelpDialog> m_keyboardTutorial;
+	void showKeyboardHelp(QPointer<class KeyboardHelpDialog> & dialog, const QString & title, const QString & path);
 
 	// Wire Color Menu
 	QMenu * m_breadboardWireColorMenu = nullptr;

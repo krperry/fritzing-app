@@ -131,6 +131,7 @@ Q_SIGNALS:
 	void editPartRequested(const QString & partName, const QStringList & fields);
 	// change a value of the selected part that makes it a different part
 	void swapPartRequested(const QString & property, const QString & value);
+	void helpRequested();
 
 protected:
 	void showEvent(QShowEvent * event) override;
@@ -169,6 +170,7 @@ protected:
 	void timedRunFinished();
 	void showHistory();
 	void showReading();
+	void showSpeechSettings();
 	void usePart();
 
 	// Holding a part changes nothing in the sketch until it is put down.
