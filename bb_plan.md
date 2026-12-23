@@ -10,6 +10,13 @@ and checked with the monitor off.
 
 Problems this plan fixes are described in `accessible_review.md`.
 
+## The rule for everything in Fritzing
+
+If a person needs to do something in Fritzing, a blind person must be able to
+do it too, by keyboard and screen reader. If the usual way depends on seeing
+or dragging, add another way that gives the same result. It is not finished
+until it has been tried with a screen reader.
+
 ## The main idea
 
 Your comparison to a spreadsheet fits well. A breadboard already is a grid,
@@ -448,13 +455,53 @@ Nothing changes for sighted people unless they choose a new command:
 Soldering and boards made to be read by touch are not part of this.
 
 The test circuit is a light detector for a blind person, with a pitch that
-rises as the light gets brighter. A light sensing transistor or photocell
-only changes how much current flows, so a 555 timer makes the tone. The parts
-are a battery holder, button, 555 timer, photocell, resistor, capacitor and
-piezo.
+rises as the light gets brighter. The design is in
+`audible_light_detector.md`. A test program has taken it from breadboard
+wiring to a checked zip, but only by routing with more space, and on the
+standard 84.6 by 56.3 millimeter board.
 
 Done when: a board maker accepts the zip for the light detector, and the
 board works.
+
+### Then: make your own parts
+
+Sooner or later, a circuit needs a part that Fritzing does not have. The Parts
+Editor is not a way in for blind people. It needs drawings made in another
+program, and pins are matched to them by clicking on the picture.
+
+**Make a Part** is a form filled in from the datasheet:
+
+1. Name, description and search words.
+2. Type of part: legs in one row, legs in two rows, or a round part with legs.
+3. Number of pins, and the name of each one.
+4. Distance between pins, distance between rows, and thickness of the legs.
+5. Body size, and how to tell which way round the part goes, such as a longer
+   leg.
+
+Fritzing then draws every view, works out the hole and copper sizes, and reads
+all the measurements back in words. It warns about likely mistakes, such as
+holes smaller than the legs or copper that touches. The part goes into My
+Parts, can be found with Add Part, and can be saved as a file to share.
+
+A second command, **Describe Part**, reads out the same measurements for any
+part, so a downloaded part can be compared with its datasheet.
+
+The Parts Editor stays as it is for people who draw their own. Its forms for
+the name, description, tags and pins still need checking with a screen reader.
+
+Done when: a blind person makes a part from a datasheet without help, and it
+passes the checks for a board maker.
+
+### Then: check the rest of Fritzing against the rule
+
+Go through every menu, window and view, and list what cannot be done by
+keyboard and screen reader. Known places to check first:
+
+- Opening and importing part files, and the parts bins
+- The size and shape of the circuit board, and mounting holes
+- Moving one part or drawing one trace in the PCB view
+- The Schematic view
+- The settings windows
 
 ## Notes for developers
 
