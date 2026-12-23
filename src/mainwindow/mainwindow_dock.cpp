@@ -337,6 +337,7 @@ void MainWindow::initDock() {
 	m_breadboardGridPanel->hide();
 	m_breadboardGridPanel->setSketchName([this]() { return fileName(); });
 	m_breadboardGridPanel->setSimulator(m_simulator);
+	m_breadboardGridPanel->setPcb(m_pcbGraphicsView);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::helpRequested, this, [this]() { m_keyboardHelpAct->trigger(); });
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::swapPartRequested, this, &MainWindow::swapSelectionForProp);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::editPartRequested, this, [this](const QString & partName, const QStringList & fields) {

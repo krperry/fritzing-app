@@ -40,6 +40,7 @@ Linux keys have not been tested yet.
 | C | Everything connected to this hole |
 | L | Go to the list of parts and their pins |
 | T | Circuit Report: problems first, then every part |
+| Shift+T | PCB Report: what is wrong with the circuit board, then where each part is |
 | S | Next step for building the circuit by hand |
 | Shift+S | Previous building step |
 

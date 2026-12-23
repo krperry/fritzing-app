@@ -1665,6 +1665,7 @@ void MainWindow::createTraceMenus()
 	m_pcbTraceMenu = menuBar()->addMenu(tr("&Routing"));
 	m_pcbTraceMenu->addAction(m_newAutorouteAct);
 	m_pcbTraceMenu->addAction(m_newDesignRulesCheckAct);
+	if (m_breadboardGridPanel != nullptr) m_pcbTraceMenu->addAction(m_pcbReportAct);
 	m_pcbTraceMenu->addAction(m_autorouterSettingsAct);
 	m_pcbTraceMenu->addAction(m_fabQuoteAct);
 
@@ -1716,6 +1717,7 @@ void MainWindow::createTraceMenus()
 	m_breadboardTraceMenu = menuBar()->addMenu(tr("&Routing"));
 	m_breadboardTraceMenu->addAction(m_showUnroutedAct);
 	m_breadboardTraceMenu->addAction(m_selectAllWiresAct);
+	if (m_breadboardGridPanel != nullptr) m_breadboardTraceMenu->addAction(m_pcbReportAct);
 
 	updateTraceMenu();
 	connect(m_pcbTraceMenu, SIGNAL(aboutToShow()), this, SLOT(updateTraceMenu()));
@@ -2985,6 +2987,12 @@ void MainWindow::createTraceMenuActions() {
 	m_newDesignRulesCheckAct->setStatusTip(tr("Highlights any parts that are too close together for safe board production"));
 	m_newDesignRulesCheckAct->setShortcut(tr("Shift+Ctrl+D"));
 	connect(m_newDesignRulesCheckAct, SIGNAL(triggered()), this, SLOT(newDesignRulesCheck()));
+
+	m_pcbReportAct = new QAction(tr("PCB Report..."), this);
+	m_pcbReportAct->setStatusTip(tr("Describe the circuit board in words, with parts that do not fit and unfinished connections"));
+	connect(m_pcbReportAct, &QAction::triggered, this, [this]() {
+		if (m_breadboardGridPanel != nullptr) m_breadboardGridPanel->showPcbReport();
+	});
 
 	m_autorouterSettingsAct = new QAction(tr("Autorouter/DRC settings..."), this);
 	m_autorouterSettingsAct->setStatusTip(tr("Set autorouting parameters including keepout..."));

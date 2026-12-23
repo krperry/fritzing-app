@@ -25,6 +25,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "circuittext.h"
 #include "circuittextdialog.h"
 #include "partchooserdialog.h"
+#include "pcbtext.h"
 #include "speechsettings.h"
 #include "tone.h"
 #include "connectors/connectoritem.h"
@@ -173,7 +174,10 @@ void BreadboardGridView::keyPressEvent(QKeyEvent * event)
 		case Qt::Key_O: Q_EMIT besideRequested(); return;
 		case Qt::Key_W: Q_EMIT wireRequested(); return;
 		case Qt::Key_K: Q_EMIT colorRequested(); return;
-		case Qt::Key_T: Q_EMIT reportRequested(); return;
+		case Qt::Key_T:
+			if (event->modifiers() & Qt::ShiftModifier) Q_EMIT pcbReportRequested();
+			else Q_EMIT reportRequested();
+			return;
 		case Qt::Key_S: Q_EMIT stepRequested(modifiers == Qt::ShiftModifier ? -1 : 1); return;
 		case Qt::Key_E: Q_EMIT editRequested(); return;
 		case Qt::Key_X:
@@ -436,6 +440,7 @@ BreadboardGridPanel::BreadboardGridPanel(SketchWidget * sketch, QUndoStack * und
 	connect(m_view, &BreadboardGridView::wireRequested, this, &BreadboardGridPanel::wireHere);
 	connect(m_view, &BreadboardGridView::colorRequested, this, &BreadboardGridPanel::chooseColor);
 	connect(m_view, &BreadboardGridView::reportRequested, this, &BreadboardGridPanel::showReport);
+	connect(m_view, &BreadboardGridView::pcbReportRequested, this, &BreadboardGridPanel::showPcbReport);
 	connect(m_view, &BreadboardGridView::stepRequested, this, &BreadboardGridPanel::goToStep);
 	connect(m_view, &BreadboardGridView::editRequested, this, &BreadboardGridPanel::editPart);
 	connect(m_view, &BreadboardGridView::simulatorRequested, this, &BreadboardGridPanel::toggleSimulator);
@@ -1209,6 +1214,14 @@ void BreadboardGridPanel::showReport()
 	showText(dialog);
 }
 
+void BreadboardGridPanel::showPcbReport()
+{
+	if (m_sketch == nullptr || !checkFree()) return;
+	const QString text = PcbText(m_pcb, m_sketch).report(sketchTitle());
+	CircuitTextDialog dialog(tr("PCB Report"), tr("%1 PCB report.txt").arg(sketchTitle()), [text](const QString &) { return text; }, false, window());
+	showText(dialog);
+}
+
 void BreadboardGridPanel::showInstructions()
 {
 	if (m_sketch == nullptr || !checkFree()) return;
@@ -1667,6 +1680,7 @@ void BreadboardGridPanel::showMenu()
 	add(tr("Parts &list"), tr("L"), later([this]() { Q_EMIT m_view->partsListRequested(); }));
 	menu.addSeparator();
 	add(tr("Circui&t report..."), tr("T"), later([this]() { showReport(); }));
+	add(tr("PCB report..."), tr("Shift+T"), later([this]() { showPcbReport(); }));
 	add(tr("Next build &step"), tr("S"), later([this]() { goToStep(1); }));
 	add(tr("&Build instructions..."), QString(), later([this]() { showInstructions(); }));
 	if (m_simulator != nullptr) {

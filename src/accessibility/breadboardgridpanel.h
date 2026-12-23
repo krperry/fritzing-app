@@ -44,6 +44,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class QUndoCommand;
 class QUndoStack;
+class PCBSketchWidget;
 class SketchWidget;
 
 /**
@@ -74,6 +75,7 @@ Q_SIGNALS:
 	void besideRequested();
 	void wireRequested();
 	void reportRequested();
+	void pcbReportRequested();
 	void stepRequested(int direction);
 	void editRequested();
 	void simulatorRequested();
@@ -118,11 +120,13 @@ public:
 	QWidget * gridWidget() const;
 	QWidget * partsWidget() const;
 	void setSimulator(Simulator * simulator);
+	void setPcb(PCBSketchWidget * pcb) { m_pcb = pcb; }
 	void setSketchName(const std::function<QString()> & name) { m_sketchName = name; }
 
 public Q_SLOTS:
 	void refresh();
 	void showReport();
+	void showPcbReport();
 	void showInstructions();
 
 Q_SIGNALS:
@@ -228,6 +232,7 @@ protected:
 	bool m_keysExplained = false;
 	QString m_warned;					// the warning that Enter would override
 
+	PCBSketchWidget * m_pcb = nullptr;
 	std::function<QString()> m_sketchName;
 	int m_step = -1;					// of the build instructions
 

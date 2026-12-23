@@ -30,6 +30,10 @@ the documentation can be updated. Add to it whenever something changes.
   Keyboard Tutorial (Shift+F1). F1 did nothing before.
 - **File menu, Export** has a new entry, Build Instructions as Text. It saves
   numbered steps for building the breadboard circuit by hand.
+- **Routing menu** has a new entry in the Breadboard and PCB views, PCB
+  Report. It describes the circuit board in words: parts that are not on the
+  board, connections without copper, outlines that overlap, the size of the
+  board, and where each part is. It changes nothing in the sketch.
 - **Inspector:** after you type a value and press Enter, the keyboard stays on
   that field. Before, some fields lost it.
 - **Highlight in the picture:** while the grid is open, a black and white
@@ -60,6 +64,7 @@ The grid can now change the sketch. These keys only work inside it:
   As with the mouse, new wires use the last color chosen.
 - **T:** open the Circuit Report, which lists problems, parts, joined pins and
   wires as text that can be saved.
+- **Shift+T:** open the PCB Report, the same as in the Routing menu.
 - **S and Shift+S:** next and previous step for building the circuit by hand.
 - **E:** select the part at this hole and go to its main value in the
   Inspector. It also works in the Parts and pins list.

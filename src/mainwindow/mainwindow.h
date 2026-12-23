@@ -955,6 +955,7 @@ protected:
 	QAction *m_clearGroundFillSeedsAct = nullptr;
 	QAction *m_setGroundFillKeepoutAct = nullptr;
 	QAction *m_newDesignRulesCheckAct = nullptr;
+	QAction *m_pcbReportAct = nullptr;
 	QAction *m_autorouterSettingsAct = nullptr;
 	QAction *m_fabQuoteAct = nullptr;
 	QAction *m_tidyWiresAct = nullptr;

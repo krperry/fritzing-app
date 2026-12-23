@@ -132,6 +132,7 @@ Finding out more:
 - C: everything connected to this hole, through strips and wires
 - L: list of all parts and their pins
 - T: Circuit Report
+- Shift+T: PCB Report
 - S and Shift+S: next and previous step of the build instructions
 
 Building:
@@ -407,18 +408,48 @@ Done when: you can build the LED circuit by typing requests, a wrong request
 is caught before it changes anything, and the Circuit Report confirms the
 result.
 
-### Next project: schematic and PCB
+### Next project: make a circuit board
 
-This is a separate plan, but the breadboard work prepares for it. It would be
-a guided "Make PCB" process:
+Goal: go from a finished breadboard to one zip file that a board maker
+accepts, knowing that it is right without anyone looking at it.
 
-1. Check the circuit.
-2. Check that every part fits on the board, and enlarge it if needed.
-3. Route the traces and say how many are finished.
-4. Run the design check and read out any problems.
-5. Export the files a board maker needs.
+The steps, in order:
+
+1. **PCB Report** (built): says in words if every part is on the board, if
+   every connection has copper, and what is wrong if not.
+2. **Safe export:** checks the board, then saves one zip with the copper,
+   solder mask, silkscreen, outline and drill files. It reads the files back
+   and says what is in them, such as "2 layers, 50 by 40 millimeters, 24
+   holes".
+3. **Arrange Parts:** finds a better layout and a smaller board.
+4. **Make PCB:** one command that arranges, routes, checks and exports, and
+   stops only when it needs a decision.
 
 It must never say a board is ready if a connection is unfinished.
+
+Arrange Parts will use simulated annealing: make a small random change, score
+it, usually keep it if it is better, and repeat many times. The score counts
+the length of the connections, connections that cross, overlaps, parts that
+belong at an edge, and board size. The best few layouts are then routed and
+checked, and the best one that passes is kept.
+
+Nothing changes for sighted people unless they choose a new command:
+
+- The normal Gerber export, Autoroute, the design check and the place where a
+  new part lands all stay as they are.
+- Arrange Parts is for everyone. It leaves locked parts alone, asks first if
+  traces are already drawn, and one undo puts everything back.
+
+Soldering and boards made to be read by touch are not part of this.
+
+The test circuit is a light detector for a blind person, with a pitch that
+rises as the light gets brighter. A light sensing transistor or photocell
+only changes how much current flows, so a 555 timer makes the tone. The parts
+are a battery holder, button, 555 timer, photocell, resistor, capacitor and
+piezo.
+
+Done when: a board maker accepts the zip for the light detector, and the
+board works.
 
 ## Notes for developers
 

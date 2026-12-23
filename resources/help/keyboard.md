@@ -59,6 +59,8 @@ The usual breadboard has columns 1 to 63 and rows A to J.
 - **L:** list of parts and their pins. Enter on a pin goes to its hole.
 - **T:** Circuit Report. It lists problems first, then every part and what is
   joined. You can save it as text.
+- **Shift+T:** PCB Report. It lists what is wrong with the circuit board, then
+  the size of the board and where each part is.
 - **S and Shift+S:** next and previous step for building the circuit by hand.
 
 To save all the steps as text, use Build Instructions in the Enter menu, or
