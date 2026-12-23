@@ -2057,6 +2057,10 @@ bool MainWindow::arrangeAndRoute(PartArrangement & arrangement, QStringList & wr
 		QApplication::restoreOverrideCursor();
 		if (!found) {
 			if (!wrong.isEmpty()) break;		// they fitted when they were closer
+			if (!arrangement.hasWantedSize()) {
+				wrong << tr("No layout was found. It may help to choose fewer parts for the edge of the board.");
+				break;
+			}
 			const QSizeF smallest = arrangement.smallestSize();
 			wrong << tr("The parts do not fit on a board of that size.");
 			if (smallest.isValid()) wrong << tr("The smallest board Fritzing found for them is %1 by %2 millimeters.").arg(smallest.width()).arg(smallest.height());
@@ -2070,6 +2074,32 @@ bool MainWindow::arrangeAndRoute(PartArrangement & arrangement, QStringList & wr
 	return false;
 }
 
+bool MainWindow::askHowToArrange(PartArrangement & arrangement, const QString & title, const QString & text, bool canLeave, bool & arrange)
+{
+	QList<ItemBase *> parts = arrangement.movableParts();
+	std::sort(parts.begin(), parts.end(), [](ItemBase * a, ItemBase * b) { return QString::localeAwareCompare(a->instanceTitle(), b->instanceTitle()) < 0; });
+	QStringList names;
+	QList<int> atEdge;
+	Q_FOREACH (ItemBase * part, parts) {
+		if (part->modelPart()->localProp("arrangeAtEdge").toBool()) atEdge << int(names.count());
+		names << tr("%1, %2", "part label, title").arg(part->instanceTitle(), part->title());
+	}
+	ArrangeDialog dialog(title, text, arrangement.boardSize(), names, canLeave, this);
+	dialog.setEdgeParts(atEdge);
+	if (dialog.exec() != QDialog::Accepted) return false;
+
+	atEdge = dialog.edgeParts();
+	QList<ItemBase *> chosen;
+	for (int i = 0; i < parts.count(); i++) {
+		parts.at(i)->modelPart()->setLocalProp("arrangeAtEdge", atEdge.contains(i));		// for the next time, until the sketch is closed
+		if (atEdge.contains(i)) chosen << parts.at(i);
+	}
+	arrange = !dialog.leaveParts();
+	arrangement.setBoardSize(dialog.boardSize());
+	arrangement.setAtEdge(chosen);
+	return true;
+}
+
 void MainWindow::arrangeParts()
 {
 	const QString title = tr("Arrange Parts");
@@ -2081,9 +2111,8 @@ void MainWindow::arrangeParts()
 	const bool traces = m_pcbGraphicsView->hasTraces();
 	const QString text = (traces ? tr("This moves the parts closer together and removes the copper traces.") : tr("This moves the parts closer together."))
 		+ " " + tr("Locked parts do not move. One undo puts everything back.");
-	ArrangeDialog dialog(title, text, arrangement.boardSize(), false, this);
-	if (dialog.exec() != QDialog::Accepted) return;
-	arrangement.setBoardSize(dialog.boardSize());
+	bool arrange = true;
+	if (!askHowToArrange(arrangement, title, text, false, arrange)) return;
 
 	const int undoIndex = m_undoStack->index();
 	QStringList wrong;
@@ -2135,10 +2164,7 @@ void MainWindow::makePcb()
 	if (canArrange) {
 		const QString text = ready ? tr("The parts can be arranged before the board is routed. Locked parts do not move.")
 								   : tr("Some parts are not on the board, so the parts have to be arranged. Locked parts do not move.");
-		ArrangeDialog dialog(title, text, arrangement.boardSize(), ready, this);
-		if (dialog.exec() != QDialog::Accepted) return;
-		arrange = !dialog.leaveParts();
-		arrangement.setBoardSize(dialog.boardSize());
+		if (!askHowToArrange(arrangement, title, text, ready, arrange)) return;
 	}
 
 	QStringList wrong;

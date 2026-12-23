@@ -45,6 +45,7 @@ public:
 		int turns = 0;		// quarter turns clockwise, on top of how it is now
 		bool fixed = false;
 		bool turnable = true;
+		bool atEdge = false;	// belongs at any edge of the board
 	};
 
 	QList<Part> parts;
@@ -60,6 +61,12 @@ public:
 	double connectionLength() const;
 	int crossings() const;
 	bool hasOverlaps() const;
+
+	// the side of the board that a part is at
+	enum Side { NoSide, Left, Right, Top, Bottom };
+	Side sideOf(int part) const;
+	// after the board gets bigger, moves each part out to the side it was at
+	void moveToSides(const QSizeF & board, const QList<Side> & sides);
 
 	static QPointF turned(QPointF point, int turns);
 };

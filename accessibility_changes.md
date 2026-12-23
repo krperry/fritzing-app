@@ -39,7 +39,8 @@ the documentation can be updated. Add to it whenever something changes.
   Parts Editor has not changed.
 - **Routing menu** has Arrange Parts in the same two views. It moves parts
   closer together and fits the board around them, or makes the board the size
-  you choose. It leaves locked parts alone, and one undo puts everything back.
+  you choose. Parts can be marked to go at an edge. It leaves locked parts
+  alone, and one undo puts everything back.
   Only plain rectangular boards can be arranged. The size changes even if the
   board is locked, because Fritzing locks every new board.
 - **Routing menu** has Make PCB in the same two views. It offers to arrange

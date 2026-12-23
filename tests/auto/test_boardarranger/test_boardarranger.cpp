@@ -140,3 +140,27 @@ BOOST_AUTO_TEST_CASE( unusual_boards )
 	BOOST_REQUIRE(big.arrange());
 	BOOST_CHECK(!big.hasOverlaps());
 }
+
+BOOST_AUTO_TEST_CASE( parts_go_to_the_edge )
+{
+	for (unsigned seed = 1; seed <= 3; seed++) {
+		BoardArranger board = lightDetector();
+		board.parts[4].atEdge = true;		// the sensor
+		board.parts[1].atEdge = true;
+		BOOST_REQUIRE(board.arrange(seed));
+		BOOST_CHECK(!board.hasOverlaps());
+		BOOST_CHECK(board.sideOf(4) != BoardArranger::NoSide);
+		BOOST_CHECK(board.sideOf(1) != BoardArranger::NoSide);
+		BOOST_CHECK_LT(board.boardSize().width() * board.boardSize().height(), 2500);
+	}
+
+	// next to a part that cannot move, on a board of a known size
+	BoardArranger board = lightDetector();
+	board.largest = QSizeF(80, 60);
+	board.parts[2].fixed = true;
+	board.parts[2].center = QPointF(40, 30);
+	board.parts[4].atEdge = true;
+	BOOST_REQUIRE(board.arrange());
+	BOOST_CHECK(!board.hasOverlaps());
+	BOOST_CHECK(board.sideOf(4) != BoardArranger::NoSide);
+}

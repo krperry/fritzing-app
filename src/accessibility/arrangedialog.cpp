@@ -24,13 +24,14 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QListWidget>
 #include <QRadioButton>
 #include <QVBoxLayout>
 
 static constexpr double SmallestSide = 5;		// millimeters
 static constexpr double LargestSide = 500;
 
-ArrangeDialog::ArrangeDialog(const QString & title, const QString & text, const QSizeF & now, bool canLeave, QWidget * parent) : QDialog(parent), m_now(now)
+ArrangeDialog::ArrangeDialog(const QString & title, const QString & text, const QSizeF & now, const QStringList & parts, bool canLeave, QWidget * parent) : QDialog(parent), m_now(now)
 {
 	setWindowTitle(title);
 	auto * layout = new QVBoxLayout(this);
@@ -66,6 +67,21 @@ ArrangeDialog::ArrangeDialog(const QString & title, const QString & text, const 
 
 	if (canLeave) m_leave = addChoice(tr("&Leave the parts and the board as they are"));
 
+	auto * edgeLabel = new QLabel(tr("Parts that belong at an &edge of the board:"));
+	layout->addWidget(edgeLabel);
+	m_edgeParts = new QListWidget;
+	m_edgeParts->setAccessibleName(tr("Parts that belong at an edge of the board"));
+	m_edgeParts->setAccessibleDescription(tr("Press Space to check a part, such as a light sensor or a socket"));
+	Q_FOREACH (const QString & part, parts) {
+		auto * item = new QListWidgetItem(part, m_edgeParts);
+		item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
+		item->setCheckState(Qt::Unchecked);
+	}
+	if (!parts.isEmpty()) m_edgeParts->setCurrentRow(0);
+	edgeLabel->setBuddy(m_edgeParts);
+	layout->addWidget(m_edgeParts);
+	if (m_leave != nullptr) connect(m_leave, &QRadioButton::toggled, m_edgeParts, &QWidget::setDisabled);
+
 	auto * buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
 	connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
 	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -86,4 +102,16 @@ QSizeF ArrangeDialog::boardSize() const
 	if (m_same->isChecked()) return m_now;
 	if (m_chosen->isChecked()) return QSizeF(m_width->value(), m_height->value());
 	return QSizeF();
+}
+
+QList<int> ArrangeDialog::edgeParts() const
+{
+	QList<int> result;
+	for (int i = 0; i < m_edgeParts->count(); i++) if (m_edgeParts->item(i)->checkState() == Qt::Checked) result << i;
+	return result;
+}
+
+void ArrangeDialog::setEdgeParts(const QList<int> & parts)
+{
+	Q_FOREACH (int i, parts) m_edgeParts->item(i)->setCheckState(Qt::Checked);
 }

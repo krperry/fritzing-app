@@ -240,6 +240,7 @@ public:
 	QStringList newDesignRulesCheck(bool showOkMessage, bool * finished = nullptr);
 	void tellAboutBoard(const QString & title, const QString & text);
 	void inPcbView(const std::function<void()> & work);
+	bool askHowToArrange(class PartArrangement & arrangement, const QString & title, const QString & text, bool canLeave, bool & arrange);
 	void writeBoardFiles(const QString & title, const QString & done);
 	bool routeAndCheck(const QList<double> & extras, QStringList & wrong, bool & stopped);
 	bool arrangeAndRoute(class PartArrangement & arrangement, QStringList & wrong, bool & stopped);

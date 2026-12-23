@@ -67,7 +67,8 @@ The usual breadboard has columns 1 to 63 and rows A to J.
 - **Arrange Parts:** in the Enter menu and the Routing menu. It moves the
   parts on the circuit board closer together. The board can be as small as
   possible, the size it is now, or a size you type. If your size is too small,
-  you hear about how small it can be. One undo puts everything back.
+  you hear about how small it can be. You can also check the parts that belong
+  at an edge, such as a socket. One undo puts everything back.
 - **Make PCB:** in the Enter menu and the Routing menu. It offers to arrange
   the parts, joins them with copper, checks the circuit board, and saves one
   zip file for a board maker. If it cannot make a good board, it tells you why

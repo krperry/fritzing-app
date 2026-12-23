@@ -22,9 +22,11 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #define ARRANGEDIALOG_H
 
 #include <QDialog>
+#include <QList>
 #include <QSizeF>
 
 class QDoubleSpinBox;
+class QListWidget;
 class QRadioButton;
 
 /** Asks how big the board should be when its parts are arranged. */
@@ -34,11 +36,14 @@ class ArrangeDialog : public QDialog
 
 public:
 	// canLeave adds a choice to leave the parts where they are
-	ArrangeDialog(const QString & title, const QString & text, const QSizeF & now, bool canLeave, QWidget * parent = nullptr);
+	ArrangeDialog(const QString & title, const QString & text, const QSizeF & now, const QStringList & parts, bool canLeave, QWidget * parent = nullptr);
 
 	bool leaveParts() const;
 	// in millimeters; not valid means as small as possible
 	QSizeF boardSize() const;
+	// the numbers of the parts that belong at an edge of the board
+	QList<int> edgeParts() const;
+	void setEdgeParts(const QList<int> & parts);
 
 protected:
 	QSizeF m_now;
@@ -48,6 +53,7 @@ protected:
 	QRadioButton * m_leave = nullptr;
 	QDoubleSpinBox * m_width = nullptr;
 	QDoubleSpinBox * m_height = nullptr;
+	QListWidget * m_edgeParts = nullptr;
 };
 
 #endif

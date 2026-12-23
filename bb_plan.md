@@ -446,9 +446,9 @@ length of the connections, connections that cross, overlaps, and board size.
 The best layout is routed and checked. If it fails, Arrange Parts tries again
 with more space between the parts.
 
-Still to do for Arrange Parts: choosing parts that belong at an edge, such as
-a light sensor or a socket, and parts that belong close together, such as a
-chip and its capacitor.
+Parts that belong at an edge, such as a light sensor or a socket, are chosen
+in its form. Fritzing remembers them until the sketch is closed. Still to do:
+parts that belong close together, such as a chip and its capacitor.
 
 Nothing changes for sighted people unless they choose a new command:
 
@@ -462,7 +462,7 @@ Soldering and boards made to be read by touch are not part of this.
 The test circuit is a light detector for a blind person, with a pitch that
 rises as the light gets brighter. The design is in
 `audible_light_detector.md`. A test program has taken it from breadboard
-wiring to a checked zip. Arranged, its board is 42 by 46.5 millimeters.
+wiring to a checked zip. Arranged, its board is 39 by 47 millimeters.
 Before, it was the standard 84.6 by 56.3.
 
 Done when: a board maker accepts the zip for the light detector, and the

@@ -45,6 +45,9 @@ public:
 	// the size to make the board; if it is not set, as small as possible
 	void setBoardSize(const QSizeF & size) { m_wanted = size; }
 	bool hasWantedSize() const { return m_wanted.isValid(); }
+	// parts that can move, and which of them belong at an edge
+	QList<ItemBase *> movableParts() const;
+	void setAtEdge(const QList<ItemBase *> & parts);
 	// about the smallest board the parts fit on
 	QSizeF smallestSize() const;
 	// looks for a layout with this many millimeters between parts
@@ -56,6 +59,7 @@ public:
 
 protected:
 	void spread();
+	QStringList edgeLines() const;
 	void placeLabels(QUndoStack * undoStack);
 
 	PCBSketchWidget * m_pcb;
@@ -68,6 +72,7 @@ protected:
 	QSizeF m_newSize;
 	QString m_problem;
 	QSizeF m_wanted;
+	QList<BoardArranger::Side> m_sides;		// in the order of the arranger's parts
 	int m_locked = 0;
 };
 

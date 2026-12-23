@@ -34,9 +34,11 @@ static constexpr double AreaCost = 0.15;		// a square millimeter of board
 static constexpr double UnevenCost = 0.5;		// a millimeter longer than wide
 static constexpr double OverlapCost = 40;
 static constexpr double OutsideCost = 200;
+static constexpr double EdgeCost = 8;		// a millimeter away from an edge
 
 static constexpr int Tries = 8;
 static constexpr double Tiny = 0.001;
+static constexpr double NearEdge = 4;		// millimeters that a part can be moved at the end
 
 namespace {
 
@@ -60,6 +62,10 @@ protected:
 	void joinNets();
 	double overlap() const;
 	double outside() const;
+	BoardArranger::Side nearestSide(size_t part, const QSizeF & board, double & distance) const;
+	double offEdge() const;
+	QSizeF edges() const;
+	void moveToSides(const QSizeF & board, const QList<BoardArranger::Side> & sides);
 	QSizeF extent() const;
 	double between(double low, double high) { return std::uniform_real_distribution<double>(low, high)(m_random); }
 
@@ -71,6 +77,8 @@ protected:
 	std::vector<std::vector<QPointF>> m_pins;
 	std::vector<Line> m_lines;
 	std::vector<int> m_movable;
+	bool m_anyFixed = false;
+	bool m_anyAtEdge = false;
 	double m_length = 0;
 
 	friend class ::BoardArranger;
@@ -107,6 +115,8 @@ Attempt::Attempt(const BoardArranger & board, unsigned int seed) : parts(board.p
 			m_nets[index.value(net)].push_back({p, i});
 		}
 		if (!parts.at(p).fixed) m_movable.push_back(p);
+		m_anyFixed = m_anyFixed || parts.at(p).fixed;
+		m_anyAtEdge = m_anyAtEdge || (parts.at(p).atEdge && !parts.at(p).fixed);
 	}
 	m_boxes.resize(parts.count());
 	m_pins.resize(parts.count());
@@ -188,6 +198,52 @@ QSizeF Attempt::extent() const
 	return QSizeF(w + m_gap / 2, h + m_gap / 2);
 }
 
+BoardArranger::Side Attempt::nearestSide(size_t p, const QSizeF & board, double & distance) const
+{
+	const Box & box = m_boxes[p];
+	const double room = m_gap / 2;
+	const double from[4] = { box.x - box.w - room, board.width() - box.x - box.w - room, box.y - box.h - room, board.height() - box.y - box.h - room };		// in the order of Side
+	const int side = int(std::min_element(from, from + 4) - from);
+	distance = std::max(0.0, from[side]);
+	return BoardArranger::Side(BoardArranger::Left + side);
+}
+
+QSizeF Attempt::edges() const
+{
+	// if every part can move, they can all be moved to the edges of a bigger board later
+	return m_anyFixed && m_largest.isValid() ? m_largest : extent();
+}
+
+double Attempt::offEdge() const
+{
+	if (!m_anyAtEdge) return 0;
+	const QSizeF board = edges();
+	double result = 0;
+	for (size_t i = 0; i < m_boxes.size(); i++) {
+		const BoardArranger::Part & part = parts.at(int(i));
+		if (!part.atEdge || part.fixed) continue;
+		double distance;
+		nearestSide(i, board, distance);
+		result += distance;
+	}
+	return result;
+}
+
+void Attempt::moveToSides(const QSizeF & board, const QList<BoardArranger::Side> & sides)
+{
+	const double room = m_gap / 2;
+	for (int i = 0; i < parts.count(); i++) {
+		BoardArranger::Part & part = parts[i];
+		if (!part.atEdge || part.fixed) continue;
+		const Box & box = m_boxes[size_t(i)];
+		if (sides.at(i) == BoardArranger::Left) part.center.setX(box.w + room);
+		else if (sides.at(i) == BoardArranger::Right) part.center.setX(board.width() - box.w - room);
+		else if (sides.at(i) == BoardArranger::Top) part.center.setY(box.h + room);
+		else if (sides.at(i) == BoardArranger::Bottom) part.center.setY(board.height() - box.h - room);
+		place(i);
+	}
+}
+
 double Attempt::outside() const
 {
 	double result = 0;
@@ -205,7 +261,7 @@ double Attempt::score(double overlapCost)
 	joinNets();
 	const QSizeF size = extent();
 	return m_length + CrossingCost * countCrossings(m_lines) + AreaCost * size.width() * size.height()
-		+ UnevenCost * std::abs(size.width() - size.height()) + overlapCost * overlap() + OutsideCost * outside();
+		+ UnevenCost * std::abs(size.width() - size.height()) + overlapCost * overlap() + OutsideCost * outside() + EdgeCost * offEdge();
 }
 
 bool Attempt::fits()
@@ -312,7 +368,16 @@ bool BoardArranger::arrange(unsigned int seed)
 	auto attempt = [this](unsigned int number) {
 		Attempt one(*this, number);
 		one.run();
-		return Result { one.parts, one.score(OutsideCost), one.fits() };
+		bool fits = one.fits();
+		if (fits && one.offEdge() > Tiny) {
+			QList<Side> sides;
+			double distance;
+			for (int i = 0; i < one.parts.count(); i++) sides << one.nearestSide(size_t(i), one.edges(), distance);
+			fits = one.offEdge() < NearEdge;
+			one.moveToSides(one.edges(), sides);
+			fits = fits && one.fits();
+		}
+		return Result { one.parts, one.score(OutsideCost), fits };
 	};
 	// half of them at a time, so that the computer can do other things too
 	QList<Result> results;
@@ -328,6 +393,21 @@ bool BoardArranger::arrange(unsigned int seed)
 	if (best == nullptr) return false;
 	parts = best->parts;
 	return true;
+}
+
+void BoardArranger::moveToSides(const QSizeF & board, const QList<Side> & sides)
+{
+	Attempt now(*this, 1);
+	now.moveToSides(board, sides);
+	parts = now.parts;
+}
+
+BoardArranger::Side BoardArranger::sideOf(int part) const
+{
+	const Attempt now(*this, 1);
+	double distance;
+	const Side side = now.nearestSide(size_t(part), now.edges(), distance);
+	return distance < 0.01 ? side : NoSide;
 }
 
 QSizeF BoardArranger::boardSize() const { return Attempt(*this, 1).extent(); }

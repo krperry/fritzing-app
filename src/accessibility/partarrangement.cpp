@@ -144,9 +144,41 @@ bool PartArrangement::find(double gap)
 		const QSizeF size = roundedUp(m_after.boardSize());
 		if (size.width() > m_wanted.width() || size.height() > m_wanted.height()) return false;
 	}
+	m_sides.clear();
+	for (int i = 0; i < m_after.parts.count(); i++) m_sides << m_after.sideOf(i);
 	if (m_wanted.isValid()) spread();
 	m_newSize = m_wanted.isValid() ? m_wanted : roundedUp(m_after.boardSize());
-	return true;
+	m_after.moveToSides(m_newSize, m_sides);
+	return !m_after.hasOverlaps();
+}
+
+QList<ItemBase *> PartArrangement::movableParts() const
+{
+	QList<ItemBase *> result;
+	for (int i = 0; i < m_items.count(); i++) if (!m_before.parts.at(i).fixed) result << m_items.at(i);
+	return result;
+}
+
+void PartArrangement::setAtEdge(const QList<ItemBase *> & parts)
+{
+	for (int i = 0; i < m_items.count(); i++) m_before.parts[i].atEdge = parts.contains(m_items.at(i));
+}
+
+QStringList PartArrangement::edgeLines() const
+{
+	QStringList result;
+	for (int i = 0; i < m_items.count(); i++) {
+		if (!m_after.parts.at(i).atEdge) continue;
+		const QString name = BreadboardGridModel::partName(m_items.at(i));
+		switch (m_sides.at(i)) {
+		case BoardArranger::Left: result << tr("%1 is at the left edge.").arg(name); break;
+		case BoardArranger::Right: result << tr("%1 is at the right edge.").arg(name); break;
+		case BoardArranger::Top: result << tr("%1 is at the top edge.").arg(name); break;
+		case BoardArranger::Bottom: result << tr("%1 is at the bottom edge.").arg(name); break;
+		default: break;
+		}
+	}
+	return result;
 }
 
 void PartArrangement::spread()
@@ -258,5 +290,6 @@ QString PartArrangement::summary() const
 		.arg(number(m_newSize.width()), number(m_newSize.height()), number(m_oldSize.width()), number(m_oldSize.height())).arg(percent);
 	lines << tr("Straight lines between connected pins now add up to %1 millimeters. They were %2.").arg(std::round(m_after.connectionLength())).arg(std::round(m_before.connectionLength()));
 	if (m_locked > 0) lines << tr("Locked parts that did not move: %1.").arg(m_locked);
+	lines << edgeLines();
 	return lines.join("\n");
 }
