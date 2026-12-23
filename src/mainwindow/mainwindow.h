@@ -547,6 +547,7 @@ protected:
 	void exportToGerber();
 	void saveBoardFiles();
 	void makePcb();
+	void makePart();
 	void exportBOM();
 	void exportBOM_CSV();
 	void exportBOM_PDF();
@@ -964,6 +965,7 @@ protected:
 	QAction *m_pcbReportAct = nullptr;
 	QAction *m_saveBoardFilesAct = nullptr;
 	QAction *m_makePcbAct = nullptr;
+	QAction *m_makePartAct = nullptr;
 	QAction *m_autorouterSettingsAct = nullptr;
 	QAction *m_fabQuoteAct = nullptr;
 	QAction *m_tidyWiresAct = nullptr;

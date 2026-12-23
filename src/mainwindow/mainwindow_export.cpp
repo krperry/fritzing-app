@@ -37,6 +37,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "accessibility/boardfiles.h"
 #include "accessibility/breadboardgridpanel.h"
 #include "accessibility/circuittextdialog.h"
+#include "accessibility/partmakerdialog.h"
 #include "accessibility/pcbtext.h"
 #include "debugdialog.h"
 #include "waitpushundostack.h"
@@ -2081,6 +2082,35 @@ void MainWindow::makePcb()
 		return;
 	}
 	writeBoardFiles(title, tr("The board is routed. One undo takes the new traces away."));
+}
+
+void MainWindow::makePart()
+{
+	const QPointer<QWidget> focus = QApplication::focusWidget();
+	PartMakerDialog dialog(this);
+	const bool wanted = dialog.exec() == QDialog::Accepted;
+	if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+	if (!wanted) return;
+
+	const QString title = dialog.windowTitle();
+	PartMaker part = dialog.part();
+	part.author = QSettings().value("prefs/default_author").toString();
+	QTemporaryDir folder;
+	const QString path = folder.filePath("part" + FritzingBundledPartExtension);
+	const QString problem = part.save(path);
+	if (!problem.isEmpty()) {
+		tellAboutBoard(title, problem);
+		return;
+	}
+	// This is the user's own part, so do not offer to throw it away when the
+	// sketch closes, as Fritzing does with parts that came with a sketch.
+	const auto imported = m_alienFiles;
+	const QList<ModelPart *> made = loadBundledPart(path, true);
+	m_alienFiles = imported;
+	if (made.isEmpty()) return;		// it has already said why
+	Q_FOREACH (ModelPart * modelPart, made) modelPart->setAlien(false);
+	tellAboutBoard(title, tr("The part was made, and is in My Parts. In the Breadboard Grid, press P and search for its name.") + "\n\n" + part.report()
+		+ "\n" + tr("Before you order a board, compare these measurements with the datasheet."));
 }
 
 void MainWindow::connectStartSave(bool doConnect) {

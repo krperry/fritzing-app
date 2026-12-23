@@ -26,6 +26,8 @@ src/accessibility/focusoutline.h \
 src/accessibility/heldpart.h \
 src/accessibility/keyboardhelpdialog.h \
 src/accessibility/partchooserdialog.h \
+src/accessibility/partmaker.h \
+src/accessibility/partmakerdialog.h \
 src/accessibility/pcbtext.h \
 src/accessibility/simulatorreader.h \
 src/accessibility/speechsettings.h \
@@ -45,6 +47,8 @@ src/accessibility/controlnames.cpp \
 src/accessibility/focusoutline.cpp \
 src/accessibility/keyboardhelpdialog.cpp \
 src/accessibility/partchooserdialog.cpp \
+src/accessibility/partmaker.cpp \
+src/accessibility/partmakerdialog.cpp \
 src/accessibility/pcbtext.cpp \
 src/accessibility/simulatorreader.cpp \
 src/accessibility/sketchwidget_keyboard.cpp \

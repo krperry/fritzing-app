@@ -340,6 +340,7 @@ void MainWindow::initDock() {
 	m_breadboardGridPanel->setPcb(m_pcbGraphicsView);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::boardFilesRequested, this, &MainWindow::saveBoardFiles);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::makePcbRequested, this, &MainWindow::makePcb);
+	connect(m_breadboardGridPanel, &BreadboardGridPanel::makePartRequested, this, &MainWindow::makePart);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::helpRequested, this, [this]() { m_keyboardHelpAct->trigger(); });
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::swapPartRequested, this, &MainWindow::swapSelectionForProp);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::editPartRequested, this, [this](const QString & partName, const QStringList & fields) {

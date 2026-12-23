@@ -1674,6 +1674,7 @@ void BreadboardGridPanel::showMenu()
 	add(tr("Start a &wire here"), tr("W"), later([this]() { wireHere(); }));
 	if (!m_model->wiresAt(index).isEmpty()) add(tr("Wire c&olor..."), tr("K"), later([this]() { chooseColor(); }));
 	add(tr("&Place a part here..."), tr("P"), later([this]() { choosePart(); }));
+	add(tr("Make a new part..."), QString(), later([this]() { Q_EMIT makePartRequested(); }));
 	menu.addSeparator();
 	add(tr("Hole deta&ils"), tr("I"), later([this]() { showMessage(m_model->details(m_view->currentIndex())); }));
 	add(tr("&Connections"), tr("C"), later([this]() { showMessage(m_model->connections(m_view->currentIndex())); }));

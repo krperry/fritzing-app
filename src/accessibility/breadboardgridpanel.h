@@ -138,6 +138,7 @@ Q_SIGNALS:
 	void helpRequested();
 	void boardFilesRequested();
 	void makePcbRequested();
+	void makePartRequested();
 
 protected:
 	void showEvent(QShowEvent * event) override;

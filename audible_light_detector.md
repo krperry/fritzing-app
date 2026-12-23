@@ -51,9 +51,8 @@ Press P in the Breadboard Grid, type the search words, and choose the result
 with the name given here. Each of these was found with those words, and has
 both a breadboard shape and a circuit board shape.
 
-Import the light sensor first, because it does not come with Fritzing. Press
-Ctrl+O and open TEPT4400_phototransistor.fzpz, which is in the same folder as
-this file. You only need to do this once.
+Make the light sensor first, because it does not come with Fritzing. See "Make
+the light sensor" below. You only need to do this once.
 
 - **U1:** search "555". Choose "555 Timer, package DIP8 [THT]". It has the
   same pins as the TLC555CP.
@@ -74,6 +73,24 @@ this file. You only need to do this once.
 
 Rename each part to its label here, such as Q1, so that the reports match this
 file.
+
+### Make the light sensor
+
+In the Breadboard Grid, press Enter and choose Make a new part. It is also in
+the Part menu, as Make a Part. Fill in the form with these, which come from
+the TEPT4400 datasheet:
+
+- **Name:** Phototransistor TEPT4400
+- **Label:** Q
+- **Shape:** Round, with legs in one row
+- **Pins:** type these two lines:
+  - emitter: the longer leg
+  - collector: the shorter leg
+- **Distance between legs:** 2.54
+- **Thickness of a leg:** 0.7. The datasheet says 0.5, plus up to 0.2.
+- **Body diameter:** 3.2
+
+Read "What will be made" at the end of the form, then choose Make Part.
 
 ### Pin names in Fritzing
 

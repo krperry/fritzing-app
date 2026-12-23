@@ -61,6 +61,9 @@ The usual breadboard has columns 1 to 63 and rows A to J.
   joined. You can save it as text.
 - **Shift+T:** PCB Report. It lists what is wrong with the circuit board, then
   the size of the board and where each part is.
+- **Make a new part:** in the Enter menu, and in the Part menu as Make a Part.
+  Type the measurements from the datasheet, and Fritzing draws the part. It
+  makes parts with legs in one or two rows. Then press P and search for it.
 - **Make PCB:** in the Enter menu and the Routing menu. It joins the parts
   with copper, checks the circuit board, and saves one zip file for a board
   maker. If it cannot make a good board, it tells you why and changes nothing.

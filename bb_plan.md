@@ -469,7 +469,8 @@ Sooner or later, a circuit needs a part that Fritzing does not have. The Parts
 Editor is not a way in for blind people. It needs drawings made in another
 program, and pins are matched to them by clicking on the picture.
 
-**Make a Part** is a form filled in from the datasheet:
+**Make a Part** (built, but not yet tried with a screen reader) is a form
+filled in from the datasheet:
 
 1. Name, description and search words.
 2. Type of part: legs in one row, legs in two rows, or a round part with legs.

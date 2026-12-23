@@ -34,6 +34,9 @@ the documentation can be updated. Add to it whenever something changes.
   Report. It describes the circuit board in words: parts that are not on the
   board, connections without copper, outlines that overlap, the size of the
   board, and where each part is. It changes nothing in the sketch.
+- **Part menu** has Make a Part. It is a form that makes a simple new part
+  from its measurements, without drawing. The part goes into My Parts. The
+  Parts Editor has not changed.
 - **Routing menu** has Make PCB in the same two views. It runs Autoroute with
   a little more space than the design check asks for, runs the design check,
   tries again with other amounts of space if that fails, and saves one zip

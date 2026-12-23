@@ -1576,6 +1576,7 @@ void MainWindow::createPartMenu() {
 	connect(m_partMenu, SIGNAL(aboutToShow()), this, SLOT(updatePartMenu()));
 
 	m_partMenu->addAction(m_openInPartsEditorNewAct);
+	if (m_breadboardGridPanel != nullptr) m_partMenu->addAction(m_makePartAct);
 
 	m_partMenu->addSeparator();
 	m_partMenu->addAction(m_saveBundledPart);
@@ -1999,6 +2000,7 @@ void MainWindow::updatePartMenu() {
 		return;
 	}
 
+	m_makePartAct->setEnabled(true);
 	ItemCount itemCount = m_currentGraphicsView->calcItemCount();
 
 	bool enable = true;
@@ -3001,6 +3003,10 @@ void MainWindow::createTraceMenuActions() {
 	connect(m_pcbReportAct, &QAction::triggered, this, [this]() {
 		if (m_breadboardGridPanel != nullptr) m_breadboardGridPanel->showPcbReport();
 	});
+
+	m_makePartAct = new QAction(tr("Make a Part..."), this);
+	m_makePartAct->setStatusTip(tr("Make a simple new part by typing its measurements"));
+	connect(m_makePartAct, &QAction::triggered, this, &MainWindow::makePart);
 
 	m_makePcbAct = new QAction(tr("Make PCB..."), this);
 	m_makePcbAct->setStatusTip(tr("Route the circuit board, check it, and save one zip file for a board maker"));
