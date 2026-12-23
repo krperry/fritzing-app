@@ -196,7 +196,7 @@ QStringList CircuitText::pinPlaces(ItemBase * part, QString & boardName) const
 	return result;
 }
 
-QString CircuitText::titleOf(ItemBase * part) const
+QString CircuitText::titleOf(ItemBase * part)
 {
 	QStringList result { part->title() };
 	Q_FOREACH (const QString & key, part->modelPart()->displayKeys()) {

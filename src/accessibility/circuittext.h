@@ -56,6 +56,8 @@ public:
 
 	static QList<ItemBase *> breadboards(SketchWidget * sketch);
 	static QList<ItemBase *> parts(SketchWidget * sketch);
+	// the label, title and values, such as "C1, Ceramic Capacitor, 100nF"
+	static QString titleOf(ItemBase * part);
 
 protected:
 	struct Cable { QList<ConnectorItem *> ends; bool power = false; };
@@ -77,7 +79,6 @@ protected:
 	QString nameOf(ConnectorItem * connector) const;
 	// a wire cannot share a hole with a leg, so this points to the strip instead
 	QString buildNameOf(ConnectorItem * end) const;
-	QString titleOf(ItemBase * part) const;
 	// "Pin 0 in E10" for each pin that is in a hole
 	QStringList pinPlaces(ItemBase * part, QString & boardName) const;
 	QString placeText(ItemBase * part) const;

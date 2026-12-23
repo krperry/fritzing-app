@@ -81,6 +81,13 @@ QList<ModelPart *> SketchWidget::findPlaceableParts(const QString & text)
 		if (part->itemType() == ModelPart::Unknown || part->title().isEmpty()) continue;
 		if (canDropModelPart(part)) result.append(part);
 	}
+	// parts with the same title come in a new order each time, unless they are sorted
+	QHash<QString, int> first;
+	for (int i = 0; i < result.count(); i++) if (!first.contains(result.at(i)->title())) first.insert(result.at(i)->title(), i);
+	std::stable_sort(result.begin(), result.end(), [&first](ModelPart * a, ModelPart * b) {
+		if (a->title() != b->title()) return first.value(a->title()) < first.value(b->title());
+		return a->moduleID() < b->moduleID();
+	});
 	return result;
 }
 

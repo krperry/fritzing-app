@@ -19,6 +19,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 ********************************************************************/
 
 #include "breadboardgridmodel.h"
+#include "circuittext.h"
 
 #include "items/wire.h"
 #include "model/modelpart.h"
@@ -312,7 +313,7 @@ QString BreadboardGridModel::details(const QModelIndex & index) const
 	lines << (here.isEmpty() ? tr("This hole is empty.") : tr("In this hole: %1.").arg(here.join(", ")));
 
 	Q_FOREACH (ItemBase * part, partsAt(index)) {
-		lines << tr("%1 is a %2.").arg(partName(part), part->title());
+		lines << tr("%1.").arg(CircuitText::titleOf(part));
 	}
 
 	const QList<ConnectorItem *> joined = strip(hole);
