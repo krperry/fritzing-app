@@ -46,6 +46,9 @@ public:
 	QString report(const QString & title) const;
 	// what must be put right before the board is made
 	QStringList problems() const;
+	// the design check calls a trace "Wire1350"; this says what it joins
+	QStringList withTraceNames(const QStringList & messages) const;
+	const QList<ItemBase *> & parts() const { return m_parts; }
 
 protected:
 	// pins that should be joined, in groups that copper already joins

@@ -236,7 +236,7 @@ public:
 	bool hasCustomBoardShape();
 	void selectPartsWithModuleID(ModelPart *);
 	void addToSketch(QList<ModelPart *> &);
-	QStringList newDesignRulesCheck(bool showOkMessage);
+	QStringList newDesignRulesCheck(bool showOkMessage, bool * finished = nullptr);
 	void setInitialTab(int);
 	void noSchematicConversion();
 	QString getExportBOM_CSV();
@@ -541,6 +541,7 @@ protected:
 	void setActionsIcons(int index, QList<QAction *> &);
 	void exportToEagle();
 	void exportToGerber();
+	void saveBoardFiles();
 	void exportBOM();
 	void exportBOM_CSV();
 	void exportBOM_PDF();
@@ -956,6 +957,7 @@ protected:
 	QAction *m_setGroundFillKeepoutAct = nullptr;
 	QAction *m_newDesignRulesCheckAct = nullptr;
 	QAction *m_pcbReportAct = nullptr;
+	QAction *m_saveBoardFilesAct = nullptr;
 	QAction *m_autorouterSettingsAct = nullptr;
 	QAction *m_fabQuoteAct = nullptr;
 	QAction *m_tidyWiresAct = nullptr;

@@ -260,6 +260,7 @@ QStringList DRC::start(bool showOkMessage, double keepoutMils) {
 	QList<CollidingThing *> collidingThings;
 
 	bool result = startAux(message, messages, collidingThings, keepoutMils);
+	m_finished = result;
 	if (result) {
 		if (messages.count() == 0) {
 			message = tr("Your sketch is ready for production: there are no connectors or traces that overlap or are too close together.");
@@ -288,7 +289,12 @@ QStringList DRC::start(bool showOkMessage, double keepoutMils) {
 			dialog->show();
 		}
 	}
-	else {}
+	else {
+		// nobody will see the results in the picture
+		delete m_displayItem;
+		delete m_displayImage;
+		qDeleteAll(collidingThings);
+	}
 
 	m_displayItem = nullptr;
 	m_displayImage = nullptr;

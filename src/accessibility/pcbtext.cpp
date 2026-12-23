@@ -25,6 +25,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "connectors/connectoritem.h"
 #include "items/paletteitem.h"
 #include "items/resizableboard.h"
+#include "items/wire.h"
 #include "model/modelpart.h"
 #include "sketch/pcbsketchwidget.h"
 #include "utils/graphicsutils.h"
@@ -237,6 +238,23 @@ QStringList PcbText::overlaps() const
 		}
 		result << tr("The outline of %1 overlaps %2.").arg(BreadboardGridModel::partName(worst), names.join(", "));
 	}
+}
+
+QStringList PcbText::withTraceNames(const QStringList & messages) const
+{
+	QStringList result = messages;
+	Q_FOREACH (QGraphicsItem * item, m_pcb->scene()->items()) {
+		auto * wire = dynamic_cast<Wire *>(item);
+		if (wire == nullptr || !wire->isEverVisible() || !wire->getTrace()) continue;
+		const QString name = QObject::tr("Part %1 '%2'").arg(wire->title(), wire->instanceTitle());		// as in DRC
+		if (!std::any_of(messages.begin(), messages.end(), [&name](const QString & message) { return message.contains(name); })) continue;
+		QList<Wire *> chain;
+		QList<ConnectorItem *> ends;
+		wire->collectChained(chain, ends);
+		result.replaceInStrings(name, tr("The trace that joins %1").arg(namesOf(ends)));
+	}
+	result.removeDuplicates();		// a trace with bends is several wires
+	return result;
 }
 
 QString PcbText::routedText() const

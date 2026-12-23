@@ -60,6 +60,8 @@ public:
 	virtual ~DRC();
 
 	QStringList start(bool showOkMessage, double keepoutMils);
+	// false if it was cancelled or failed, so that no messages does not mean no problems
+	bool finished() const { return m_finished; }
 
 public:
 	static void splitNetPrep(QDomDocument * masterDoc, QList<ConnectorItem *> & equi, const Markers &, QList<QDomElement> & net, QList<QDomElement> & alsoNet, QList<QDomElement> & notNet, bool checkIntersection);
@@ -109,6 +111,7 @@ protected:
 	QGraphicsPixmapItem * m_displayItem;
 	QHash<ViewLayer::ViewLayerPlacement, QDomDocument *> m_masterDocs;
 	bool m_cancelled;
+	bool m_finished = false;
 	int m_maxProgress;
 };
 

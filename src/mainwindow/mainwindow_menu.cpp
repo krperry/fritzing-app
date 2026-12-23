@@ -1665,7 +1665,10 @@ void MainWindow::createTraceMenus()
 	m_pcbTraceMenu = menuBar()->addMenu(tr("&Routing"));
 	m_pcbTraceMenu->addAction(m_newAutorouteAct);
 	m_pcbTraceMenu->addAction(m_newDesignRulesCheckAct);
-	if (m_breadboardGridPanel != nullptr) m_pcbTraceMenu->addAction(m_pcbReportAct);
+	if (m_breadboardGridPanel != nullptr) {
+		m_pcbTraceMenu->addAction(m_pcbReportAct);
+		m_pcbTraceMenu->addAction(m_saveBoardFilesAct);
+	}
 	m_pcbTraceMenu->addAction(m_autorouterSettingsAct);
 	m_pcbTraceMenu->addAction(m_fabQuoteAct);
 
@@ -1717,7 +1720,10 @@ void MainWindow::createTraceMenus()
 	m_breadboardTraceMenu = menuBar()->addMenu(tr("&Routing"));
 	m_breadboardTraceMenu->addAction(m_showUnroutedAct);
 	m_breadboardTraceMenu->addAction(m_selectAllWiresAct);
-	if (m_breadboardGridPanel != nullptr) m_breadboardTraceMenu->addAction(m_pcbReportAct);
+	if (m_breadboardGridPanel != nullptr) {
+		m_breadboardTraceMenu->addAction(m_pcbReportAct);
+		m_breadboardTraceMenu->addAction(m_saveBoardFilesAct);
+	}
 
 	updateTraceMenu();
 	connect(m_pcbTraceMenu, SIGNAL(aboutToShow()), this, SLOT(updateTraceMenu()));
@@ -2993,6 +2999,10 @@ void MainWindow::createTraceMenuActions() {
 	connect(m_pcbReportAct, &QAction::triggered, this, [this]() {
 		if (m_breadboardGridPanel != nullptr) m_breadboardGridPanel->showPcbReport();
 	});
+
+	m_saveBoardFilesAct = new QAction(tr("Save Files for a Board Maker..."), this);
+	m_saveBoardFilesAct->setStatusTip(tr("Check the circuit board, then save one zip file that a board maker can use"));
+	connect(m_saveBoardFilesAct, &QAction::triggered, this, &MainWindow::saveBoardFiles);
 
 	m_autorouterSettingsAct = new QAction(tr("Autorouter/DRC settings..."), this);
 	m_autorouterSettingsAct->setStatusTip(tr("Set autorouting parameters including keepout..."));
@@ -4564,8 +4574,9 @@ QStringList MainWindow::newDesignRulesCheck()
 	return newDesignRulesCheck(true);
 }
 
-QStringList MainWindow::newDesignRulesCheck(bool showOkMessage)
+QStringList MainWindow::newDesignRulesCheck(bool showOkMessage, bool * finished)
 {
+	if (finished != nullptr) *finished = false;
 	QStringList results;
 
 	if (m_currentGraphicsView == nullptr) return results;
@@ -4619,6 +4630,7 @@ QStringList MainWindow::newDesignRulesCheck(bool showOkMessage)
 	ProcessEventBlocker::block();
 	results = drc.start(showOkMessage, pcbSketchWidget->getKeepout() * 1000 / GraphicsUtils::SVGDPI);     // pixels to mils
 	ProcessEventBlocker::unblock();
+	if (finished != nullptr) *finished = drc.finished();
 
 	pcbSketchWidget->setLayerActive(ViewLayer::Copper1, copper1Active);
 	pcbSketchWidget->setLayerActive(ViewLayer::Silkscreen1, copper1Active);

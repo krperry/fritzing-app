@@ -33,7 +33,10 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include "mainwindow.h"
+#include "accessibility/boardfiles.h"
 #include "accessibility/breadboardgridpanel.h"
+#include "accessibility/circuittextdialog.h"
+#include "accessibility/pcbtext.h"
 #include "debugdialog.h"
 #include "waitpushundostack.h"
 #include "processeventblocker.h"
@@ -1935,6 +1938,58 @@ void MainWindow::exportToGerber() {
 	statusMessage(tr("Sketch exported to Gerber"), StatusMessageTimeout);
 
 	delete fileProgressDialog;
+}
+
+void MainWindow::saveBoardFiles()
+{
+	const QString title = tr("Files for a Board Maker");
+	const QString sketch = QFileInfo(m_fwFilename).completeBaseName();
+	auto tell = [&](const QString & text) {
+		const QPointer<QWidget> focus = QApplication::focusWidget();
+		CircuitTextDialog(title, tr("%1 board.txt").arg(sketch), [text](const QString &) { return text; }, false, this).exec();
+		if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+	};
+	const QString refused = tr("No files were saved, because the board is not ready.");
+
+	const PcbText pcb(m_pcbGraphicsView, m_breadboardGraphicsView);
+	if (!pcb.problems().isEmpty()) {
+		tell(refused + "\n\n" + pcb.report(sketch));
+		return;
+	}
+
+	// the design check only works in the PCB view
+	QWidget * view = currentTabWidget();
+	const QPointer<QWidget> focus = QApplication::focusWidget();
+	showPCBView();
+	bool finished = false;
+	QStringList close = newDesignRulesCheck(false, &finished);
+	qobject_cast<QTabWidget *>(m_tabWidget)->setCurrentWidget(view);
+	if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+	if (!finished) {
+		tell(tr("No files were saved, because the design check did not finish."));
+		return;
+	}
+	if (!close.isEmpty()) {
+		close = pcb.withTraceNames(close);
+		tell(refused + "\n\n" + tr("The design check found:") + "\n- " + close.join("\n- ") + "\n\n"
+			 + tr("Overlapping here means that copper is closer to other copper than the design check allows. It may not be touching. More space between the parts helps, and so does removing the traces and running Autoroute again."));
+		return;
+	}
+
+	QString path = FolderUtils::getSaveFileName(this, title, defaultSaveFolder() + "/" + sketch + ".zip", tr("Zip file (*.zip)"));
+	if (path.isEmpty()) return;
+	if (!path.endsWith(".zip", Qt::CaseInsensitive)) path += ".zip";
+
+	int boards = 0;
+	QString summary;
+	const QStringList problems = BoardFiles::save(m_pcbGraphicsView, m_pcbGraphicsView->findSelectedBoard(boards), pcb.parts(), path, summary);
+	if (!problems.isEmpty()) {
+		tell(tr("No files were saved, because something is wrong with them:") + "\n- " + problems.join("\n- "));
+		return;
+	}
+	tell(tr("Saved %1").arg(QDir::toNativeSeparators(path)) + "\n\n"
+		 + tr("Every part is on the board, every connection has copper, and the design check found nothing. The files were read back, and there is a hole for every pin that needs one.")
+		 + "\n\n" + summary + "\n\n" + tr("Fritzing cannot tell if the circuit itself works, so try it on a breadboard before you order."));
 }
 
 void MainWindow::connectStartSave(bool doConnect) {

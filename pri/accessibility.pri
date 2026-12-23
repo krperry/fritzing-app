@@ -15,6 +15,7 @@
 
 HEADERS += \
 src/accessibility/announce.h \
+src/accessibility/boardfiles.h \
 src/accessibility/breadboardgridmodel.h \
 src/accessibility/breadboardgridpanel.h \
 src/accessibility/breadboardlayout.h \
@@ -34,6 +35,7 @@ src/accessibility/tone.h
 
 SOURCES += \
 src/accessibility/announce.cpp \
+src/accessibility/boardfiles.cpp \
 src/accessibility/breadboardgridmodel.cpp \
 src/accessibility/breadboardgridpanel.cpp \
 src/accessibility/breadboardlayout.cpp \

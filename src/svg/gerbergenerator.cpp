@@ -77,7 +77,7 @@ bool pixelsCollide(QImage * image1, QImage * image2, int x1, int y1, int x2, int
 
 ////////////////////////////////////////////
 
-void GerberGenerator::exportToGerber(const QString & prefix, const QString & exportDir, ItemBase * board, PCBSketchWidget * sketchWidget, bool displayMessageBoxes)
+void GerberGenerator::exportToGerber(const QString & prefix, const QString & exportDir, ItemBase * board, PCBSketchWidget * sketchWidget, bool displayMessageBoxes, QStringList * problems)
 {
 	if (board == nullptr) {
 		int boardCount = 0;
@@ -157,7 +157,9 @@ void GerberGenerator::exportToGerber(const QString & prefix, const QString & exp
 
 	if (!messages.isEmpty()) {
 		QString joinedMessage = messages.join(QObject::tr(", "));
-		displayMessage(QObject::tr("Some SVG paths could not be transformed into Gerber format: %1.").arg(joinedMessage), displayMessageBoxes);
+		const QString message = QObject::tr("Some SVG paths could not be transformed into Gerber format: %1.").arg(joinedMessage);
+		if (problems != nullptr) *problems << message;
+		displayMessage(message, displayMessageBoxes);
 	}
 }
 

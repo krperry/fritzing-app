@@ -1681,6 +1681,7 @@ void BreadboardGridPanel::showMenu()
 	menu.addSeparator();
 	add(tr("Circui&t report..."), tr("T"), later([this]() { showReport(); }));
 	add(tr("PCB report..."), tr("Shift+T"), later([this]() { showPcbReport(); }));
+	add(tr("Save files for a board maker..."), QString(), later([this]() { Q_EMIT boardFilesRequested(); }));
 	add(tr("Next build &step"), tr("S"), later([this]() { goToStep(1); }));
 	add(tr("&Build instructions..."), QString(), later([this]() { showInstructions(); }));
 	if (m_simulator != nullptr) {

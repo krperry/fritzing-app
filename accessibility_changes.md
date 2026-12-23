@@ -34,6 +34,11 @@ the documentation can be updated. Add to it whenever something changes.
   Report. It describes the circuit board in words: parts that are not on the
   board, connections without copper, outlines that overlap, the size of the
   board, and where each part is. It changes nothing in the sketch.
+- **Routing menu** also has Save Files for a Board Maker in the same two
+  views. It runs the checks of the PCB Report and the design check, and saves
+  nothing if there is a problem. Otherwise it saves one zip file, after
+  reading the files back to check them. The Gerber export in the File menu
+  has not changed, and still does not check the board.
 - **Inspector:** after you type a value and press Enter, the keyboard stays on
   that field. Before, some fields lost it.
 - **Highlight in the picture:** while the grid is open, a black and white

@@ -417,13 +417,18 @@ The steps, in order:
 
 1. **PCB Report** (built): says in words if every part is on the board, if
    every connection has copper, and what is wrong if not.
-2. **Safe export:** checks the board, then saves one zip with the copper,
-   solder mask, silkscreen, outline and drill files. It reads the files back
-   and says what is in them, such as "2 layers, 50 by 40 millimeters, 24
-   holes".
+2. **Safe export** (built): checks the board, then saves one zip with the
+   copper, solder mask, silkscreen, outline and drill files. It reads the
+   files back and says what is in them, such as "2 layers, 50 by 40
+   millimeters, 24 holes".
 3. **Arrange Parts:** finds a better layout and a smaller board.
 4. **Make PCB:** one command that arranges, routes, checks and exports, and
    stops only when it needs a decision.
+
+Make PCB must route with more space than the design check asks for. The check
+wants 10 thousandths of an inch between traces, and the autorouter aims for
+the same but can end up slightly under. A 555 circuit failed every time when
+routed with 10 or 12, and passed every time with 14, 16 and 20.
 
 It must never say a board is ready if a connection is unfinished.
 

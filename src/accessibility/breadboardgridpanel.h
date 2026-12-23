@@ -136,6 +136,7 @@ Q_SIGNALS:
 	// change a value of the selected part that makes it a different part
 	void swapPartRequested(const QString & property, const QString & value);
 	void helpRequested();
+	void boardFilesRequested();
 
 protected:
 	void showEvent(QShowEvent * event) override;
