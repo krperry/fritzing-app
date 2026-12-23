@@ -137,6 +137,7 @@ Q_SIGNALS:
 	void swapPartRequested(const QString & property, const QString & value);
 	void helpRequested();
 	void boardFilesRequested();
+	void arrangePartsRequested();
 	void makePcbRequested();
 	void makePartRequested();
 

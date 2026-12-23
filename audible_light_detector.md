@@ -246,7 +246,10 @@ If something needs changing:
 
 ## Circuit board notes
 
-- Aim for about 30 by 45 mm. This is an estimate until the parts are arranged.
+- Arrange Parts got this circuit onto a board of 42 by 46.5 mm in a test. The
+  coin cell holder and piezo take up most of it.
+- Arrange Parts does not know which parts belong at an edge or close together,
+  so read the PCB Report to check the next two points.
 - Q1 should be at the edge of the board and clear of the button, so that a
   finger does not cover it.
 - Put C2 as close to U1 as possible.

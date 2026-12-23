@@ -428,8 +428,9 @@ The steps, in order:
    copper, solder mask, silkscreen, outline and drill files. It reads the
    files back and says what is in them, such as "2 layers, 50 by 40
    millimeters, 24 holes".
-3. **Arrange Parts:** finds a better layout and a smaller board.
-4. **Make PCB** (built, except for arranging): one command that arranges,
+3. **Arrange Parts** (built): finds a better layout, on the smallest board or
+   on a board of the size you choose.
+4. **Make PCB** (built): one command that arranges,
    routes, checks and exports, and stops only when it needs a decision.
 
 Make PCB must route with more space than the design check asks for. The check
@@ -439,11 +440,15 @@ routed with 10 or 12, and passed every time with 14, 16 and 20.
 
 It must never say a board is ready if a connection is unfinished.
 
-Arrange Parts will use simulated annealing: make a small random change, score
-it, usually keep it if it is better, and repeat many times. The score counts
-the length of the connections, connections that cross, overlaps, parts that
-belong at an edge, and board size. The best few layouts are then routed and
-checked, and the best one that passes is kept.
+Arrange Parts uses simulated annealing: make a small random change, score it,
+usually keep it if it is better, and repeat many times. The score counts the
+length of the connections, connections that cross, overlaps, and board size.
+The best layout is routed and checked. If it fails, Arrange Parts tries again
+with more space between the parts.
+
+Still to do for Arrange Parts: choosing parts that belong at an edge, such as
+a light sensor or a socket, and parts that belong close together, such as a
+chip and its capacitor.
 
 Nothing changes for sighted people unless they choose a new command:
 
@@ -457,8 +462,8 @@ Soldering and boards made to be read by touch are not part of this.
 The test circuit is a light detector for a blind person, with a pitch that
 rises as the light gets brighter. The design is in
 `audible_light_detector.md`. A test program has taken it from breadboard
-wiring to a checked zip, but only by routing with more space, and on the
-standard 84.6 by 56.3 millimeter board.
+wiring to a checked zip. Arranged, its board is 42 by 46.5 millimeters.
+Before, it was the standard 84.6 by 56.3.
 
 Done when: a board maker accepts the zip for the light detector, and the
 board works.

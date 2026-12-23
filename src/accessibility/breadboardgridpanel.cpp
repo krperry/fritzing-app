@@ -1681,6 +1681,7 @@ void BreadboardGridPanel::showMenu()
 	add(tr("Parts &list"), tr("L"), later([this]() { Q_EMIT m_view->partsListRequested(); }));
 	menu.addSeparator();
 	add(tr("Circui&t report..."), tr("T"), later([this]() { showReport(); }));
+	add(tr("Arrange parts on the circuit board..."), QString(), later([this]() { Q_EMIT arrangePartsRequested(); }));
 	add(tr("Make a circuit board..."), QString(), later([this]() { Q_EMIT makePcbRequested(); }));
 	add(tr("PCB report..."), tr("Shift+T"), later([this]() { showPcbReport(); }));
 	add(tr("Save files for a board maker..."), QString(), later([this]() { Q_EMIT boardFilesRequested(); }));

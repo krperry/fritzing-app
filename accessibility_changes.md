@@ -37,7 +37,13 @@ the documentation can be updated. Add to it whenever something changes.
 - **Part menu** has Make a Part. It is a form that makes a simple new part
   from its measurements, without drawing. The part goes into My Parts. The
   Parts Editor has not changed.
-- **Routing menu** has Make PCB in the same two views. It runs Autoroute with
+- **Routing menu** has Arrange Parts in the same two views. It moves parts
+  closer together and fits the board around them, or makes the board the size
+  you choose. It leaves locked parts alone, and one undo puts everything back.
+  Only plain rectangular boards can be arranged. The size changes even if the
+  board is locked, because Fritzing locks every new board.
+- **Routing menu** has Make PCB in the same two views. It offers to arrange
+  the parts first. It runs Autoroute with
   a little more space than the design check asks for, runs the design check,
   tries again with other amounts of space if that fails, and saves one zip
   file. It asks before replacing traces, and one undo takes the new ones away.

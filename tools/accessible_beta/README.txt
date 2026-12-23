@@ -25,7 +25,9 @@ Good to know
 - If Fritzing offers a new version, that is the normal one, without the
   Breadboard Grid.
 - Keep copies of sketches that matter to you. This is a test version.
-- The Schematic and PCB views cannot be arranged with the keyboard yet.
+- You cannot move single parts in the Schematic and PCB views with the
+  keyboard yet. Arrange Parts in the Routing menu places all the parts on
+  the circuit board for you.
 
 What to tell us
 ---------------
