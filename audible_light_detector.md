@@ -246,13 +246,16 @@ If something needs changing:
 
 ## Circuit board notes
 
-- Arrange Parts got this circuit onto a board of 42 by 46.5 mm in a test. The
+- `light_detector_tutorial.md` has every step in Fritzing, from an empty
+  sketch to the files for a board maker.
+- Arrange Parts got this circuit onto a board of 39 by 47 mm in a test. The
   coin cell holder and piezo take up most of it.
-- Arrange Parts does not know which parts belong at an edge or close together,
-  so read the PCB Report to check the next two points.
 - Q1 should be at the edge of the board and clear of the button, so that a
-  finger does not cover it.
-- Put C2 as close to U1 as possible.
+  finger does not cover it. Choose Q1 in the list of parts that belong at an
+  edge, and check the PCB Report.
+- C2 works best close to U1. Arrange Parts cannot be told that yet. In the
+  test, C2 ended up at the other side of the board from U1. This circuit is
+  slow, so that should not stop it from working.
 - The coin cell holder, button and piezo you buy must match the shapes used on
   the board. Choose the real parts before ordering.
 - Coin cells are dangerous if swallowed. Use a holder or case that a child
