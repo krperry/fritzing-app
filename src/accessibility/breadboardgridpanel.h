@@ -137,6 +137,7 @@ Q_SIGNALS:
 	void swapPartRequested(const QString & property, const QString & value);
 	void helpRequested();
 	void boardFilesRequested();
+	void makePcbRequested();
 
 protected:
 	void showEvent(QShowEvent * event) override;

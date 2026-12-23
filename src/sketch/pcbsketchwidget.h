@@ -113,6 +113,7 @@ public:
 	virtual LayerList routingLayers(ViewLayer::ViewLayerPlacement);
 	virtual bool attachedToTopLayer(ConnectorItem *);
 	virtual bool attachedToBottomLayer(ConnectorItem *);
+	bool hasTraces();
 	QHash<QString, QString> getAutorouterSettings();
 	void setAutorouterSettings(QHash<QString, QString> &);
 	void getDefaultViaSize(QString & ringThickness, QString & holeSize);

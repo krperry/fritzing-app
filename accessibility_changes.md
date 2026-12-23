@@ -34,6 +34,11 @@ the documentation can be updated. Add to it whenever something changes.
   Report. It describes the circuit board in words: parts that are not on the
   board, connections without copper, outlines that overlap, the size of the
   board, and where each part is. It changes nothing in the sketch.
+- **Routing menu** has Make PCB in the same two views. It runs Autoroute with
+  a little more space than the design check asks for, runs the design check,
+  tries again with other amounts of space if that fails, and saves one zip
+  file. It asks before replacing traces, and one undo takes the new ones away.
+  Autoroute itself has not changed.
 - **Routing menu** also has Save Files for a Board Maker in the same two
   views. It runs the checks of the PCB Report and the design check, and saves
   nothing if there is a problem. Otherwise it saves one zip file, after

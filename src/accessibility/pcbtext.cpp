@@ -200,12 +200,18 @@ QStringList PcbText::unfinishedConnections() const
 
 QStringList PcbText::problems() const
 {
+	QStringList result = problemsBeforeRouting();
+	if (m_finished < m_needed) result << routedText();
+	return result;
+}
+
+QStringList PcbText::problemsBeforeRouting() const
+{
 	QStringList result;
 	if (m_boards.isEmpty()) result << tr("There is no circuit board in this sketch.");
 	else if (m_boards.count() > 1) result << tr("There are %1 circuit boards. This report can only check a sketch with one.").arg(m_boards.count());
 	if (m_parts.isEmpty()) result << tr("There are no parts on the board.");
 	result << partProblems();
-	if (m_finished < m_needed) result << routedText();
 	return result;
 }
 

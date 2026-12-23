@@ -61,6 +61,9 @@ The usual breadboard has columns 1 to 63 and rows A to J.
   joined. You can save it as text.
 - **Shift+T:** PCB Report. It lists what is wrong with the circuit board, then
   the size of the board and where each part is.
+- **Make PCB:** in the Enter menu and the Routing menu. It joins the parts
+  with copper, checks the circuit board, and saves one zip file for a board
+  maker. If it cannot make a good board, it tells you why and changes nothing.
 - **Save Files for a Board Maker:** in the Enter menu and the Routing menu. It
   checks the circuit board first, and only saves if it finds no problems. You
   get one zip file, and hear its size, layers and number of holes.

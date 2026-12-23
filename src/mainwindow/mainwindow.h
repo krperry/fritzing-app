@@ -21,6 +21,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include <functional>
 #include <QUndoView>
 #include <QUndoGroup>
 #include <QRadioButton>
@@ -237,6 +238,9 @@ public:
 	void selectPartsWithModuleID(ModelPart *);
 	void addToSketch(QList<ModelPart *> &);
 	QStringList newDesignRulesCheck(bool showOkMessage, bool * finished = nullptr);
+	void tellAboutBoard(const QString & title, const QString & text);
+	void inPcbView(const std::function<void()> & work);
+	void writeBoardFiles(const QString & title, const QString & done);
 	void setInitialTab(int);
 	void noSchematicConversion();
 	QString getExportBOM_CSV();
@@ -542,6 +546,7 @@ protected:
 	void exportToEagle();
 	void exportToGerber();
 	void saveBoardFiles();
+	void makePcb();
 	void exportBOM();
 	void exportBOM_CSV();
 	void exportBOM_PDF();
@@ -958,6 +963,7 @@ protected:
 	QAction *m_newDesignRulesCheckAct = nullptr;
 	QAction *m_pcbReportAct = nullptr;
 	QAction *m_saveBoardFilesAct = nullptr;
+	QAction *m_makePcbAct = nullptr;
 	QAction *m_autorouterSettingsAct = nullptr;
 	QAction *m_fabQuoteAct = nullptr;
 	QAction *m_tidyWiresAct = nullptr;

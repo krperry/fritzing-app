@@ -33,6 +33,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include "mainwindow.h"
+#include "accessibility/announce.h"
 #include "accessibility/boardfiles.h"
 #include "accessibility/breadboardgridpanel.h"
 #include "accessibility/circuittextdialog.h"
@@ -1940,56 +1941,146 @@ void MainWindow::exportToGerber() {
 	delete fileProgressDialog;
 }
 
+void MainWindow::tellAboutBoard(const QString & title, const QString & text)
+{
+	const QPointer<QWidget> focus = QApplication::focusWidget();
+	CircuitTextDialog(title, tr("%1 board.txt").arg(QFileInfo(m_fwFilename).completeBaseName()), [text](const QString &) { return text; }, false, this).exec();
+	if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+}
+
+void MainWindow::inPcbView(const std::function<void()> & work)
+{
+	// the autorouter and the design check only work in the PCB view
+	QWidget * view = currentTabWidget();
+	const QPointer<QWidget> focus = QApplication::focusWidget();
+	showPCBView();
+	work();
+	qobject_cast<QTabWidget *>(m_tabWidget)->setCurrentWidget(view);
+	if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+}
+
 void MainWindow::saveBoardFiles()
 {
 	const QString title = tr("Files for a Board Maker");
-	const QString sketch = QFileInfo(m_fwFilename).completeBaseName();
-	auto tell = [&](const QString & text) {
-		const QPointer<QWidget> focus = QApplication::focusWidget();
-		CircuitTextDialog(title, tr("%1 board.txt").arg(sketch), [text](const QString &) { return text; }, false, this).exec();
-		if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
-	};
 	const QString refused = tr("No files were saved, because the board is not ready.");
 
 	const PcbText pcb(m_pcbGraphicsView, m_breadboardGraphicsView);
 	if (!pcb.problems().isEmpty()) {
-		tell(refused + "\n\n" + pcb.report(sketch));
+		tellAboutBoard(title, refused + "\n\n" + pcb.report(QFileInfo(m_fwFilename).completeBaseName()));
 		return;
 	}
 
-	// the design check only works in the PCB view
-	QWidget * view = currentTabWidget();
-	const QPointer<QWidget> focus = QApplication::focusWidget();
-	showPCBView();
 	bool finished = false;
-	QStringList close = newDesignRulesCheck(false, &finished);
-	qobject_cast<QTabWidget *>(m_tabWidget)->setCurrentWidget(view);
-	if (focus != nullptr) focus->setFocus(Qt::OtherFocusReason);
+	QStringList close;
+	inPcbView([&]() { close = newDesignRulesCheck(false, &finished); });
 	if (!finished) {
-		tell(tr("No files were saved, because the design check did not finish."));
+		tellAboutBoard(title, tr("No files were saved, because the design check did not finish."));
 		return;
 	}
 	if (!close.isEmpty()) {
-		close = pcb.withTraceNames(close);
-		tell(refused + "\n\n" + tr("The design check found:") + "\n- " + close.join("\n- ") + "\n\n"
-			 + tr("Overlapping here means that copper is closer to other copper than the design check allows. It may not be touching. More space between the parts helps, and so does removing the traces and running Autoroute again."));
+		tellAboutBoard(title, refused + "\n\n" + tr("The design check found:") + "\n- " + pcb.withTraceNames(close).join("\n- ") + "\n\n"
+			 + tr("Overlapping here means that copper is closer to other copper than the design check allows. It may not be touching. Make PCB, in the same menu, can route the board again with more space."));
 		return;
 	}
+	writeBoardFiles(title, QString());
+}
 
-	QString path = FolderUtils::getSaveFileName(this, title, defaultSaveFolder() + "/" + sketch + ".zip", tr("Zip file (*.zip)"));
-	if (path.isEmpty()) return;
+void MainWindow::writeBoardFiles(const QString & title, const QString & done)
+{
+	const QString before = done.isEmpty() ? QString() : done + "\n\n";
+	const QString sketch = QFileInfo(m_fwFilename).completeBaseName();
+	QString path = FolderUtils::getSaveFileName(this, tr("Files for a Board Maker"), defaultSaveFolder() + "/" + sketch + ".zip", tr("Zip file (*.zip)"));
+	if (path.isEmpty()) {
+		if (!done.isEmpty()) tellAboutBoard(title, before + tr("No files were saved."));
+		return;
+	}
 	if (!path.endsWith(".zip", Qt::CaseInsensitive)) path += ".zip";
 
 	int boards = 0;
 	QString summary;
+	const PcbText pcb(m_pcbGraphicsView, m_breadboardGraphicsView);
 	const QStringList problems = BoardFiles::save(m_pcbGraphicsView, m_pcbGraphicsView->findSelectedBoard(boards), pcb.parts(), path, summary);
 	if (!problems.isEmpty()) {
-		tell(tr("No files were saved, because something is wrong with them:") + "\n- " + problems.join("\n- "));
+		tellAboutBoard(title, before + tr("No files were saved, because something is wrong with them:") + "\n- " + problems.join("\n- "));
 		return;
 	}
-	tell(tr("Saved %1").arg(QDir::toNativeSeparators(path)) + "\n\n"
+	tellAboutBoard(title, before + tr("Saved %1").arg(QDir::toNativeSeparators(path)) + "\n\n"
 		 + tr("Every part is on the board, every connection has copper, and the design check found nothing. The files were read back, and there is a hole for every pin that needs one.")
 		 + "\n\n" + summary + "\n\n" + tr("Fritzing cannot tell if the circuit itself works, so try it on a breadboard before you order."));
+}
+
+void MainWindow::makePcb()
+{
+	const QString title = tr("Make PCB");
+	const QString sketch = QFileInfo(m_fwFilename).completeBaseName();
+	const PcbText start(m_pcbGraphicsView, m_breadboardGraphicsView);
+	if (!start.problemsBeforeRouting().isEmpty()) {
+		tellAboutBoard(title, tr("The board was not made, because something has to be put right first.") + "\n\n" + start.report(sketch));
+		return;
+	}
+
+	// a board that is already good stays exactly as it is
+	bool finished = true;
+	bool good = false;
+	if (start.problems().isEmpty()) {
+		inPcbView([&]() { good = newDesignRulesCheck(false, &finished).isEmpty() && finished; });
+		if (!finished) {
+			tellAboutBoard(title, tr("Stopped. Nothing was changed."));
+			return;
+		}
+	}
+	if (good) {
+		writeBoardFiles(title, tr("The board was already finished, so its traces were not changed."));
+		return;
+	}
+
+	if (m_pcbGraphicsView->hasTraces()) {
+		QMessageBox box(QMessageBox::Question, title, tr("This board already has copper traces. Replace them with new ones?"), QMessageBox::Yes | QMessageBox::No, this);
+		box.setInformativeText(tr("Traces that you excluded from the autorouter are kept. One undo brings the old ones back."));
+		box.setDefaultButton(QMessageBox::No);
+		if (box.exec() != QMessageBox::Yes) return;
+	}
+
+	// The autorouter can leave copper slightly closer than the space it was
+	// asked for, so ask for more than the design check wants.
+	QHash<QString, QString> settings = m_pcbGraphicsView->getAutorouterSettings();
+	const double wanted = m_pcbGraphicsView->getKeepout() * 1000 / GraphicsUtils::SVGDPI;
+	const int undoIndex = m_undoStack->index();
+	const QList<double> extras { 4, 6, 10, 2 };
+	QStringList wrong;
+	bool stopped = false;
+	inPcbView([&]() {
+		for (int i = 0; i < extras.count() && !good && !stopped; i++) {
+			Accessibility::announce(this, i == 0 ? tr("Routing the board") : tr("Trying again, attempt %1 of %2").arg(i + 1).arg(extras.count()));
+			m_pcbGraphicsView->setKeepout(wanted + extras.at(i));
+			newAutoroute();
+			m_pcbGraphicsView->setAutorouterSettings(settings);
+			if (m_undoStack->index() == undoIndex) {		// canceled
+				stopped = true;
+				break;
+			}
+			const PcbText routed(m_pcbGraphicsView, m_breadboardGraphicsView);
+			QStringList found = routed.problems();
+			if (found.isEmpty()) {
+				found = routed.withTraceNames(newDesignRulesCheck(false, &finished));
+				stopped = !finished;
+			}
+			good = found.isEmpty() && !stopped;
+			if (wrong.isEmpty() || found.count() < wrong.count()) wrong = found;
+			if (!good) m_undoStack->setIndex(undoIndex);
+		}
+	});
+	if (stopped) {
+		tellAboutBoard(title, tr("Stopped. The board is as it was before."));
+		return;
+	}
+	if (!good) {
+		tellAboutBoard(title, tr("The board could not be routed, so it was put back as it was before.") + "\n\n"
+			+ tr("Fritzing tried %1 times. The best try still had these problems:").arg(extras.count()) + "\n- " + wrong.join("\n- ") + "\n\n"
+			+ tr("More space between the parts, or a bigger board, can help."));
+		return;
+	}
+	writeBoardFiles(title, tr("The board is routed. One undo takes the new traces away."));
 }
 
 void MainWindow::connectStartSave(bool doConnect) {

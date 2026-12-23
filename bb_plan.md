@@ -429,8 +429,8 @@ The steps, in order:
    files back and says what is in them, such as "2 layers, 50 by 40
    millimeters, 24 holes".
 3. **Arrange Parts:** finds a better layout and a smaller board.
-4. **Make PCB:** one command that arranges, routes, checks and exports, and
-   stops only when it needs a decision.
+4. **Make PCB** (built, except for arranging): one command that arranges,
+   routes, checks and exports, and stops only when it needs a decision.
 
 Make PCB must route with more space than the design check asks for. The check
 wants 10 thousandths of an inch between traces, and the autorouter aims for

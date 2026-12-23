@@ -1666,6 +1666,7 @@ void MainWindow::createTraceMenus()
 	m_pcbTraceMenu->addAction(m_newAutorouteAct);
 	m_pcbTraceMenu->addAction(m_newDesignRulesCheckAct);
 	if (m_breadboardGridPanel != nullptr) {
+		m_pcbTraceMenu->addAction(m_makePcbAct);
 		m_pcbTraceMenu->addAction(m_pcbReportAct);
 		m_pcbTraceMenu->addAction(m_saveBoardFilesAct);
 	}
@@ -1721,6 +1722,7 @@ void MainWindow::createTraceMenus()
 	m_breadboardTraceMenu->addAction(m_showUnroutedAct);
 	m_breadboardTraceMenu->addAction(m_selectAllWiresAct);
 	if (m_breadboardGridPanel != nullptr) {
+		m_breadboardTraceMenu->addAction(m_makePcbAct);
 		m_breadboardTraceMenu->addAction(m_pcbReportAct);
 		m_breadboardTraceMenu->addAction(m_saveBoardFilesAct);
 	}
@@ -2999,6 +3001,10 @@ void MainWindow::createTraceMenuActions() {
 	connect(m_pcbReportAct, &QAction::triggered, this, [this]() {
 		if (m_breadboardGridPanel != nullptr) m_breadboardGridPanel->showPcbReport();
 	});
+
+	m_makePcbAct = new QAction(tr("Make PCB..."), this);
+	m_makePcbAct->setStatusTip(tr("Route the circuit board, check it, and save one zip file for a board maker"));
+	connect(m_makePcbAct, &QAction::triggered, this, &MainWindow::makePcb);
 
 	m_saveBoardFilesAct = new QAction(tr("Save Files for a Board Maker..."), this);
 	m_saveBoardFilesAct->setStatusTip(tr("Check the circuit board, then save one zip file that a board maker can use"));

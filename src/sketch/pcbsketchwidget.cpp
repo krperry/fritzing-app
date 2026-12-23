@@ -2853,6 +2853,14 @@ bool PCBSketchWidget::attachedToTopLayer(ConnectorItem * connectorItem) {
 	       (connectorItem->attachedToViewLayerID() == ViewLayer::Copper1Trace);
 }
 
+bool PCBSketchWidget::hasTraces() {
+	Q_FOREACH (QGraphicsItem * item, scene()->items()) {
+		auto * wire = dynamic_cast<Wire *>(item);
+		if (wire != nullptr && wire->isTraceType(getTraceFlag())) return true;
+	}
+	return false;
+}
+
 QHash<QString, QString> PCBSketchWidget::getAutorouterSettings() {
 	return m_autorouterSettings;
 }
