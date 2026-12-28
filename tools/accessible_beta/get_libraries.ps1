@@ -42,7 +42,7 @@ python -m pip install --quiet aqtinstall==3.3.0
 python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -m qtserialport -O $env:QT_ROOT
 
 function Build-Library($name, $source, $folder, $options) {
-    cmake -S $source -B "$work/build-$name" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$folder" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 @options
+    cmake -S $source -B "$work/build-$name" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$folder" '-DCMAKE_POLICY_VERSION_MINIMUM=3.5' @options
     cmake --build "$work/build-$name" --target install
 }
 
@@ -50,6 +50,6 @@ Build-Library zlib "$work/zlib-1.3.1" "$work/zlib" @('-DZLIB_BUILD_EXAMPLES=OFF'
 Build-Library libgit2 "$work/libgit2-1.7.1" "$base/libgit2-1.7.1" @('-DBUILD_SHARED_LIBS=ON', '-DSTATIC_CRT=OFF', '-DBUILD_TESTS=OFF', '-DBUILD_CLI=OFF')
 Build-Library clipper "$work/clipper/cpp" "$base/Clipper1-6.4.2" @('-DBUILD_SHARED_LIBS=OFF')
 Build-Library quazip "$work/quazip" "$base/quazip-6.8.3-1.4intuisphere" @(
-    '-DBUILD_SHARED_LIBS=ON', '-DQUAZIP_QT_MAJOR_VERSION=6', '-DQUAZIP_USE_QT_ZLIB=ON', '-DQUAZIP_BZIP2=OFF',
+    '-DBUILD_SHARED_LIBS=ON', '-DQUAZIP_QT_MAJOR_VERSION=6', '-DQUAZIP_USE_QT_ZLIB=OFF', '-DQUAZIP_BZIP2=OFF',
     '-DCMAKE_DISABLE_FIND_PACKAGE_Qt6Core5Compat=ON', "-DCMAKE_PREFIX_PATH=$qt",
     "-DZLIB_INCLUDE_DIR=$work/zlib/include", "-DZLIB_LIBRARY=$work/zlib/lib/zlibstatic.lib")
