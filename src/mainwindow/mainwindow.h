@@ -341,7 +341,7 @@ protected Q_SLOTS:
 	void colorWiresByLength();
 	void showBreadboardView();
 	void showBreadboardGrid();
-	void focusPartValue(const QString & partName, const QStringList & mainFields);
+	void focusPartValue(const QString & partName, const QStringList & mainFields, int retries);
 	void focusNextArea();
 	void focusPreviousArea();
 	void showSchematicView();

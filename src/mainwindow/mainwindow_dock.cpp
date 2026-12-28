@@ -65,6 +65,8 @@ static constexpr int BreadboardGridMinHeight = 200;
 static constexpr int BreadboardGridDefaultHeight = 320;
 static constexpr int InspectorDelay = 100;
 static constexpr int ReturnDelay = 250;		// ms
+static constexpr int InspectorRetryDelay = 20;
+static constexpr int InspectorRetries = 50;
 static constexpr int UndoHistoryMinHeight = UndoHistoryDefaultHeight;
 const int MainWindow::DockMinWidth = 130;
 const int MainWindow::DockMinHeight = 30;
@@ -362,7 +364,7 @@ void MainWindow::initDock() {
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::swapPartRequested, this, &MainWindow::swapSelectionForProp);
 	connect(m_breadboardGridPanel, &BreadboardGridPanel::editPartRequested, this, [this](const QString & partName, const QStringList & fields) {
 		// the Inspector shows the selected part a moment later
-		QTimer::singleShot(InspectorDelay, this, [this, partName, fields]() { focusPartValue(partName, fields); });
+		QTimer::singleShot(InspectorDelay, this, [this, partName, fields]() { focusPartValue(partName, fields, InspectorRetries); });
 	});
 
 	m_circuitListPanel = new CircuitListPanel(m_breadboardGraphicsView, m_undoStack, this);
@@ -396,7 +398,7 @@ void MainWindow::showBreadboardGrid() {
 	m_breadboardGridPanel->focusGrid();
 }
 
-void MainWindow::focusPartValue(const QString & partName, const QStringList & mainFields) {
+void MainWindow::focusPartValue(const QString & partName, const QStringList & mainFields, int retries) {
 	if (m_infoView == nullptr) return;
 	for (QWidget * parent = m_infoView; parent != nullptr; parent = parent->parentWidget()) {
 		if (auto * dock = qobject_cast<QDockWidget *>(parent)) {
@@ -409,20 +411,32 @@ void MainWindow::focusPartValue(const QString & partName, const QStringList & ma
 	// its main value, or one that can be typed, or else the first choice
 	QWidget * field = nullptr;
 	bool fieldIsTyped = false;
+	bool mainFieldFound = false, mainFieldHidden = false;
 	Q_FOREACH (QWidget * child, m_infoView->findChildren<QWidget *>()) {
-		if (!child->isVisible() || !child->isEnabled() || !child->objectName().startsWith("infoView")) continue;
+		if (!child->isEnabled() || !child->objectName().startsWith("infoView")) continue;
 		auto * box = qobject_cast<QComboBox *>(child);
 		auto * edit = qobject_cast<QLineEdit *>(child);
 		const bool typed = (box != nullptr && box->isEditable()) || (edit != nullptr && !edit->isReadOnly() && edit->objectName() == "infoViewLineEdit");
 		if (box == nullptr && !typed) continue;
-		if (mainFields.contains(child->accessibleName(), Qt::CaseInsensitive)) {
+		const bool isMain = mainFields.contains(child->accessibleName(), Qt::CaseInsensitive);
+		if (!child->isVisible()) {
+			if (isMain) mainFieldHidden = true;
+			continue;
+		}
+		if (isMain) {
 			field = child;
+			mainFieldFound = true;
 			break;
 		}
 		if (field == nullptr || (typed && !fieldIsTyped)) {
 			field = child;
 			fieldIsTyped = typed;
 		}
+	}
+	if (!mainFieldFound && mainFieldHidden && retries > 0) {
+		// the Inspector has just been filled again, and shows its new fields a moment later
+		QTimer::singleShot(InspectorRetryDelay, this, [this, partName, mainFields, retries]() { focusPartValue(partName, mainFields, retries - 1); });
+		return;
 	}
 	if (field == nullptr) {
 		Accessibility::announce(QApplication::focusWidget(), tr("%1 has no values to change").arg(partName));
