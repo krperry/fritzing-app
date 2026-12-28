@@ -44,6 +44,21 @@ it. You can also open it from the Window menu.
 
 The list cannot change the circuit. Use the Breadboard Grid for that.
 
+# The PCB view
+
+The PCB view is the circuit board: where each part sits, and the copper that
+joins them. The Circuit List opens here too, with the same keys. Its lines
+are:
+
+- **To check:** press Right to read each problem.
+- **Board:** its size and its mounting holes.
+- **Each part:** where it is, in millimeters from the left and the top, and
+  its size. Press Right for its pins. A pin says where copper is missing.
+- **Connections:** everything that is joined.
+
+To change the board, use the Routing menu. Arrange Parts places the parts,
+and Make PCB also adds the copper and saves the files for a board maker.
+
 # How the breadboard is laid out
 
 The usual breadboard has columns 1 to 63 and rows A to J.

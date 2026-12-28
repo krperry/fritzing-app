@@ -35,6 +35,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTabWidget>
+#include <QDockWidget>
+#include <QGraphicsView>
 #include <QTemporaryDir>
 #include <QTextEdit>
 #include <QTreeWidget>
@@ -226,7 +228,7 @@ static void testTabs()
 		sketch + "Welcome tab selected. Recent sketches list. " + RecentName,
 		sketch + "Breadboard tab selected. " + hole,
 		sketch + "Schematic tab selected. There are no parts in the schematic",
-		sketch + "PCB tab selected. Picture",
+		sketch + "PCB tab selected. To check, 1",
 		sketch + "Code tab selected. Editor"
 	};
 	const QString title = tabs->window()->windowTitle();
@@ -354,6 +356,24 @@ static void testSchematic()
 	check(around.isEmpty(), "nothing around the line has a name", around.join(" / "));
 }
 
+static void testPcb()
+{
+	QTreeWidget * list = openList(3);
+	check(list != nullptr, "the PCB tab goes to a list");
+	if (list == nullptr) return;
+	check(readings.count() == 1 && readings.first().contains("PCB tab selected. To check, "), "the problems are read first, with the tab", readings.join(" / "));
+	press(Qt::Key_Down);
+	check(readings.count() == 1 && readings.first().startsWith("Board: ") && readings.first().contains("millimeters wide"), "the size of the board can be read", readings.join(" / "));
+	press(Qt::Key_Down);
+	check(readings.count() == 1 && readings.first().contains("555 Timer") && readings.first().contains("from the left"), "a part says where it is", readings.join(" / "));
+	press(Qt::Key_Right);
+	press(Qt::Key_Down);
+	check(readings.count() == 1 && readings.first().startsWith("Ground: no copper yet to ") && readings.first().endsWith("Output"), "a pin says that copper is missing", readings.join(" / "));
+
+	openList(2);
+	check(readings.count() == 1 && readings.first().contains("Schematic tab selected. Output: joined to "), "the schematic keeps its place", readings.join(" / "));
+}
+
 static void testCode()
 {
 	while (tabs->currentIndex() != 4) press(Qt::Key_Tab, Qt::ControlModifier);
@@ -381,6 +401,24 @@ static void testCode()
 	check(QApplication::focusWidget() != editor && !readings.isEmpty(), "F6 leaves the editor", readings.join(" / "));
 }
 
+/** Without a screen reader, everything must stay as it was for people who use the picture. */
+static void testVisual()
+{
+	for (int i = 0; i < tabs->count(); i++) {
+		press(Qt::Key_Tab, Qt::ControlModifier);
+		const QString name = tabs->tabText(tabs->currentIndex()).trimmed();
+		bool open = false;
+		Q_FOREACH (QDockWidget * dock, tabs->window()->findChildren<QDockWidget *>()) {
+			if (dock->objectName() == "Breadboard Grid" || dock->objectName() == "Circuit List") open = open || dock->isVisible();
+		}
+		check(!open, "no screen reader: no list or grid opens in " + name);
+		if (name != "Breadboard" && name != "Schematic" && name != "PCB") continue;
+		QWidget * focused = QApplication::focusWidget();
+		check(qobject_cast<QGraphicsView *>(focused) != nullptr, "no screen reader: the keyboard goes to the picture in " + name, focused == nullptr ? "nothing" : focused->metaObject()->className());
+		check(tabs->window()->windowTitle().contains(name), "no screen reader: the title has the name of the view", tabs->window()->windowTitle());
+	}
+}
+
 [[noreturn]] static void finish(int code)
 {
 	out << (code == 0 ? "PASSED\n" : QString("%1 FAILED\n").arg(failures));
@@ -405,25 +443,33 @@ static void run()
 	QAccessible::installUpdateHandler(listen);
 	for (int i = 0; i < tabs->count() && tabs->currentIndex() != 1; i++) press(Qt::Key_Tab, Qt::ControlModifier);
 
+	if (!Accessibility::screenReaderRunning()) {
+		testVisual();
+		finish(failures == 0 ? 0 : 1);
+	}
 	testGrid();
 	testTabs();
 	testReturn();
 	testWelcome();
 	placeTimer();
 	testSchematic();
+	testPcb();
 	testCode();
 	finish(failures == 0 ? 0 : 1);
 }
 
 #ifdef Q_OS_WIN
-/** Starts this program again on a desktop of its own, away from the user's keys and screen reader. */
-static int runHidden(const QString & program)
+/**
+ * Starts this program again on a desktop of its own, away from the user's keys
+ * and screen reader.
+ */
+static HANDLE startHidden(const QString & program, const QString & mode, HDESK & desktop)
 {
-	const std::wstring name = L"FritzingSpeechTest";
-	const HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
-	if (desktop == nullptr) return 2;
+	const std::wstring name = L"FritzingSpeechTest" + mode.mid(2).toStdWString();
+	desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+	if (desktop == nullptr) return nullptr;
 	std::wstring where = L"WinSta0\\" + name;
-	std::wstring command = L"\"" + program.toStdWString() + L"\" --here";
+	std::wstring command = L"\"" + program.toStdWString() + L"\" " + mode.toStdWString();
 	STARTUPINFOW start {};
 	start.cb = sizeof(start);
 	start.lpDesktop = where.data();
@@ -433,27 +479,47 @@ static int runHidden(const QString & program)
 	SetHandleInformation(start.hStdOutput, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
 	SetHandleInformation(start.hStdError, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
 	PROCESS_INFORMATION process {};
-	if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &process)) return 2;
+	if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &process)) return nullptr;
+	CloseHandle(process.hThread);
+	return process.hProcess;
+}
+
+/** Both at the same time: with a screen reader, and without. */
+static int runHidden(const QString & program)
+{
 	static constexpr DWORD Longest = 90000;
-	DWORD code = 2;
-	if (WaitForSingleObject(process.hProcess, Longest) == WAIT_TIMEOUT) {
-		out << "FAILED  took too long\n";
-		TerminateProcess(process.hProcess, 2);
+	const QStringList modes { "--here", "--visual" };
+	HDESK desktops[2] {};
+	HANDLE runs[2] {};
+	for (int i = 0; i < 2; i++) runs[i] = startHidden(program, modes.at(i), desktops[i]);
+	int result = 0;
+	for (int i = 0; i < 2; i++) {
+		DWORD code = 2;
+		if (runs[i] == nullptr) out << "FAILED  could not start " << modes.at(i) << "\n";
+		else if (WaitForSingleObject(runs[i], Longest) == WAIT_TIMEOUT) {
+			out << "FAILED  took too long: " << modes.at(i) << "\n";
+			TerminateProcess(runs[i], 2);
+		}
+		else GetExitCodeProcess(runs[i], &code);
+		if (code != 0) result = int(code);
+		if (desktops[i] != nullptr) CloseDesktop(desktops[i]);
 	}
-	else GetExitCodeProcess(process.hProcess, &code);
-	CloseDesktop(desktop);
-	return int(code);
+	out << (result == 0 ? "ALL PASSED\n" : "NOT ALL PASSED\n");
+	return result;
 }
 #endif
 
 int main(int argc, char ** argv)
 {
+	bool screenReader = true;
 #ifdef Q_OS_WIN
-	if (argc < 2 || qstrcmp(argv[1], "--here") != 0) {
+	const bool visual = argc > 1 && qstrcmp(argv[1], "--visual") == 0;
+	if (!visual && (argc < 2 || qstrcmp(argv[1], "--here") != 0)) {
 		wchar_t path[MAX_PATH];
 		GetModuleFileNameW(nullptr, path, MAX_PATH);
 		return runHidden(QString::fromWCharArray(path));
 	}
+	screenReader = !visual;
 	argc = 1;
 	qputenv("QT_QPA_PLATFORM", "windows:darkmode=0");
 #endif
@@ -462,7 +528,7 @@ int main(int argc, char ** argv)
 	QStandardPaths::setTestModeEnabled(true);
 	QSettings::setDefaultFormat(QSettings::IniFormat);
 	QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
-	Accessibility::pretendScreenReader();
+	Accessibility::pretendScreenReader(screenReader);
 	QAccessible::setActive(true);
 
 	auto * app = new FApplication(argc, argv);

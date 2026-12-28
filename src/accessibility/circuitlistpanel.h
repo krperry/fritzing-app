@@ -21,7 +21,10 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef CIRCUITLISTPANEL_H
 #define CIRCUITLISTPANEL_H
 
+#include <QHash>
 #include <QPointer>
+#include <QSet>
+#include <QStringList>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QWidget>
@@ -78,6 +81,11 @@ public Q_SLOTS:
 protected:
 	void showEvent(QShowEvent * event) override;
 
+	struct Place {
+		QStringList path;		// the current line, then the lines it is in
+		QSet<QString> open;
+	};
+	Place placeNow() const;
 	void fill(const QList<CircuitRow> & rows);
 	void choose(QTreeWidgetItem * item);
 	/** Say something before the line, until the user leaves it. */
@@ -89,6 +97,8 @@ protected:
 	CircuitTree * m_tree = nullptr;
 	QTreeWidgetItem * m_spoken = nullptr;
 	QString m_signature;
+	PCBSketchWidget * m_shown = nullptr;			// only compared, never used
+	QHash<PCBSketchWidget *, Place> m_places;		// to come back to in each view
 	QTimer m_refreshTimer;
 };
 

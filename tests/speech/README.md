@@ -11,6 +11,10 @@ and Narrator.
 On Windows, it runs on a hidden desktop, so it does not take the keyboard or
 talk while you work. It uses its own settings and an empty sketch.
 
+At the same time, it starts a second copy as if there were no screen reader.
+That one checks that the lists stay closed, the keyboard goes to the picture,
+and the window title is as it always was, for people who use the picture.
+
 ## How to run it
 
 Build it from the main project, in a folder next to `build`:
@@ -19,4 +23,4 @@ Build it from the main project, in a folder next to `build`:
     nmake -f Makefile.Release
 
 Then run `release64/SpeechTest`. It says `ok` or `FAILED` for each check, and
-`PASSED` at the end if all is well. The exit code is 0 if it passed.
+`ALL PASSED` at the end if all is well. The exit code is 0 if it passed.

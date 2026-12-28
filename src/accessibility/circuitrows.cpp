@@ -100,3 +100,39 @@ QList<CircuitRow> CircuitRows::schematic() const
 	if (m_needed > 0) rows << CircuitRow { tr("%1 of %2 connections are drawn as lines").arg(m_finished).arg(m_needed), "drawn", QString(), -1, {} };
 	return rows;
 }
+
+CircuitRow CircuitRows::copperRow(ConnectorItem * pin) const
+{
+	CircuitRow row = pinRow(pin);
+	if (row.net < 0) return row;
+	QList<ConnectorItem *> done, missing;
+	for (const QList<ConnectorItem *> & piece : m_nets.at(row.net).pieces) (piece.contains(pin) ? done : missing) << piece;
+	done.removeOne(pin);
+	QStringList texts;
+	if (!done.isEmpty()) texts << tr("joined to %1").arg(namesOf(done));
+	if (!missing.isEmpty()) texts << tr("no copper yet to %1").arg(namesOf(missing));
+	row.text = tr("%1: %2", "pin name, what it is joined to").arg(BreadboardGridModel::pinName(pin), texts.join("; "));
+	return row;
+}
+
+QList<CircuitRow> CircuitRows::pcb() const
+{
+	auto plain = [](const QString & text, const QString & key) { return CircuitRow { text, key, QString(), -1, {} }; };
+	QList<CircuitRow> rows;
+
+	CircuitRow wrong = plain(QString(), "problems");
+	Q_FOREACH (const QString & text, problems() + unfinishedConnections() + overlaps()) wrong.rows << plain(text, "problem " + text);
+	wrong.text = wrong.rows.isEmpty() ? tr("No problems found. Run Design Rules Check as well.") : tr("To check, %1", "number of problems").arg(wrong.rows.count());
+	rows << wrong;
+	if (m_boards.count() == 1) rows << plain(tr("Board: %1").arg(boardText()), "board");
+
+	const QStringList places = partsList();		// in the order of the parts
+	for (int i = 0; i < m_parts.count(); i++) {
+		CircuitRow row = plain(places.at(i), QString::number(m_parts.at(i)->id()));
+		Q_FOREACH (ConnectorItem * pin, BreadboardGridModel::pinsInOrder(m_parts.at(i))) row.rows << copperRow(pin);
+		rows << row;
+	}
+	rows << connectionsRow();
+	if (m_needed > 0) rows << plain(routedText(), "routed");
+	return rows;
+}

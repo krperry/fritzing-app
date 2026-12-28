@@ -33,10 +33,13 @@ public:
 	CircuitRows(PCBSketchWidget * view, SketchWidget * breadboard) : PcbText(view, breadboard) { }
 
 	QList<CircuitRow> schematic() const;
+	QList<CircuitRow> pcb() const;
 
 protected:
 	int netOf(ConnectorItem * pin) const;
 	CircuitRow pinRow(ConnectorItem * pin) const;
+	/** Also says which of the other pins copper has not reached yet. */
+	CircuitRow copperRow(ConnectorItem * pin) const;
 	QList<CircuitRow> pinRows(ItemBase * part) const;
 	CircuitRow connectionsRow() const;
 };

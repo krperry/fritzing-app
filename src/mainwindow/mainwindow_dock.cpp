@@ -109,6 +109,11 @@ void MainWindow::createDockWindows()
 		m_circuitListDock = makeDock(tr("Circuit List", "dock widget title"), m_circuitListPanel, BreadboardGridMinHeight, BreadboardGridDefaultHeight, Qt::BottomDockWidgetArea);
 		QuietAccessible::makeQuiet(m_circuitListDock);
 		m_circuitListDock->hide();
+		// also when a tab is clicked
+		connect(qobject_cast<QTabWidget *>(m_tabWidget), &QTabWidget::currentChanged, this, [this]() {
+			if (currentTabWidget() == m_schematicWidget) m_circuitListPanel->setView(m_schematicGraphicsView);
+			else if (currentTabWidget() == m_pcbWidget) m_circuitListPanel->setView(m_pcbGraphicsView);
+		});
 	}
 
 	if (m_programView == nullptr) {
@@ -612,7 +617,7 @@ void MainWindow::focusCurrentView() {
 		return;
 	}
 	if (page == m_pcbWidget) {
-		m_pcbGraphicsView->setFocus(Qt::ShortcutFocusReason);
+		focusPicture(m_pcbGraphicsView);
 		return;
 	}
 	if (m_welcomeView != nullptr && (page == m_welcomeView || page->isAncestorOf(m_welcomeView))) {

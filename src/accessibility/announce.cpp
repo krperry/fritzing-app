@@ -22,17 +22,19 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QApplication>
 
+#include <optional>
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
 
-static bool pretending = false;
+static std::optional<bool> pretending;
 
-void Accessibility::pretendScreenReader() { pretending = true; }
+void Accessibility::pretendScreenReader(bool running) { pretending = running; }
 
 bool Accessibility::screenReaderRunning()
 {
-	if (pretending) return true;
+	if (pretending.has_value()) return *pretending;
 #ifdef Q_OS_WIN
 	// QAccessible::isActive() is no use here: it is also true when other
 	// programs, such as password managers, look at the window.

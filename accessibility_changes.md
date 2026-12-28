@@ -22,7 +22,8 @@ the documentation can be updated. Add to it whenever something changes.
 - **Breadboard Grid panel** is hidden until it is opened. If it is open when
   Fritzing closes, it opens again next time, and the keyboard starts in it.
 - **Window menu** also has Circuit List. It shows what is in the Schematic
-  view as a list of parts, pins and connections. It is hidden until it is
+  or PCB view as a list of parts, pins and connections. For the PCB, it also
+  has problems, the board, and where each part is. It is hidden until it is
   opened. It only reads the circuit; the picture is still used to change it.
 - **Keyboard focus outline:** a black and white outline shows where the
   keyboard is. It appears when Tab, F6 or the arrow keys are used to move
@@ -165,11 +166,10 @@ recent sketch is no longer a Tab stop.
   Ctrl+Tab, the Breadboard Grid opens and the keyboard moves into it.
 - Ctrl+Tab and Ctrl+Shift+Tab speak once, about the place you land on. In the
   Breadboard view that is the sketch name, the tab, the hole and what is in
-  it. In the Welcome view it is the newest recent sketch. The PCB view
-  just gives the sketch name and the tab, and the Code view also says that
-  this is the editor.
-- Going to the Schematic view with Ctrl+Tab opens the Circuit List and puts
-  the keyboard in it.
+  it. In the Welcome view it is the newest recent sketch. The Code view
+  says that this is the editor.
+- Going to the Schematic or PCB view with Ctrl+Tab opens the Circuit List and
+  puts the keyboard in it.
 - The window title no longer has the name of the view, such as
   "[Breadboard View]", because it was read again each time it changed.
 - Coming back to Fritzing from another program reads the sketch name, the tab

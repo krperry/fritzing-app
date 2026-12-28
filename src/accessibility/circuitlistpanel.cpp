@@ -24,9 +24,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "circuitrows.h"
 #include "sketch/pcbsketchwidget.h"
 
-#include <QHash>
 #include <QKeyEvent>
-#include <QSet>
 #include <QTreeWidgetItemIterator>
 #include <QUndoStack>
 #include <QVBoxLayout>
@@ -119,7 +117,8 @@ static QString signatureOf(const QList<CircuitRow> & rows)
 void CircuitListPanel::refresh()
 {
 	if (m_view == nullptr) return;
-	const QList<CircuitRow> rows = CircuitRows(m_view, m_breadboard).schematic();
+	const CircuitRows circuit(m_view, m_breadboard);
+	const QList<CircuitRow> rows = m_view->viewID() == ViewLayer::PCBView ? circuit.pcb() : circuit.schematic();
 	// rebuilding loses the user's place, so only do it when something changed
 	const QString signature = signatureOf(rows);
 	if (signature == m_signature) return;
@@ -138,14 +137,21 @@ static void addRows(QTreeWidgetItem * parent, const QList<CircuitRow> & rows)
 	}
 }
 
+CircuitListPanel::Place CircuitListPanel::placeNow() const
+{
+	Place place;
+	for (QTreeWidgetItem * item = m_tree->currentItem(); item != nullptr; item = item->parent()) place.path << item->data(0, KeyRole).toString();
+	for (QTreeWidgetItemIterator it(m_tree); *it != nullptr; ++it) {
+		if ((*it)->isExpanded()) place.open.insert((*it)->data(0, KeyRole).toString());
+	}
+	return place;
+}
+
 void CircuitListPanel::fill(const QList<CircuitRow> & rows)
 {
-	QStringList path;		// the current line, then the lines it is in
-	for (QTreeWidgetItem * item = m_tree->currentItem(); item != nullptr; item = item->parent()) path << item->data(0, KeyRole).toString();
-	QSet<QString> open;
-	for (QTreeWidgetItemIterator it(m_tree); *it != nullptr; ++it) {
-		if ((*it)->isExpanded()) open.insert((*it)->data(0, KeyRole).toString());
-	}
+	if (m_shown != m_view) m_places.insert(m_shown, placeNow());
+	const Place place = (m_shown == m_view) ? placeNow() : m_places.value(m_view);
+	m_shown = m_view;
 
 	// tell the screen reader only about the line it ends on
 	std::unique_ptr<Accessibility::QuietFocusMove> quiet;
@@ -158,10 +164,10 @@ void CircuitListPanel::fill(const QList<CircuitRow> & rows)
 	for (QTreeWidgetItemIterator it(m_tree); *it != nullptr; ++it) {
 		const QString key = (*it)->data(0, KeyRole).toString();
 		found.insert(key, *it);
-		if (open.contains(key)) (*it)->setExpanded(true);
+		if (place.open.contains(key)) (*it)->setExpanded(true);
 	}
 	QTreeWidgetItem * current = m_tree->topLevelItem(0);
-	Q_FOREACH (const QString & key, path) {
+	Q_FOREACH (const QString & key, place.path) {
 		if (!found.contains(key)) continue;
 		current = found.value(key);
 		break;
@@ -202,8 +208,8 @@ void CircuitListPanel::choose(QTreeWidgetItem * item)
 void CircuitListPanel::setArrival(const QString & arrival)
 {
 	if (m_tree->currentItem() == nullptr) return;
+	Accessibility::untilFocusLeaves(m_tree, [this]() { clearSpoken(); });		// first, as it ends an earlier one
 	sayBefore(m_tree->currentItem(), arrival);
-	Accessibility::untilFocusLeaves(m_tree, [this]() { clearSpoken(); });
 }
 
 void CircuitListPanel::sayBefore(QTreeWidgetItem * item, const QString & words)

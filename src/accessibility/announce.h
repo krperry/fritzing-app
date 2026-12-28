@@ -34,7 +34,7 @@ namespace Accessibility {
 /** True if a screen reader has told the system it is running. Windows only. */
 bool screenReaderRunning();
 /** For tests: act as if a screen reader is running, whether it is or not. */
-void pretendScreenReader();
+void pretendScreenReader(bool running);
 
 /** Calls undo when the focus leaves the widget. A later call replaces it. */
 void untilFocusLeaves(QWidget * widget, const std::function<void()> & undo);
