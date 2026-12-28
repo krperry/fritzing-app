@@ -60,8 +60,9 @@ jobs:
 
       - name: Test what screen readers are told
         timeout-minutes: 5
-        # its window can lose the focus on this computer, so it only reports;
-        # the test must pass on a real computer before a release
+        # Only reports: windows cannot be brought to the front on this
+        # computer, so coming back from another program cannot be tested.
+        # The test must pass on a real computer before a release.
         continue-on-error: true
         shell: cmd
         run: release64\SpeechTest.exe
@@ -70,6 +71,28 @@ jobs:
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^accessible-', '' } else { "test-$($env:GITHUB_SHA.Substring(0, 8))" }
           ./tools/accessible_beta/make_beta.ps1 -Version $version
+
+      - name: Install it and start Fritzing
+        timeout-minutes: 5
+        run: |
+          $setup = (Get-Item build/beta/*-Setup.exe).FullName
+          $folder = "$env:RUNNER_TEMP\installed"
+          $install = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$folder" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "The installer ended with $($install.ExitCode)." }
+          # only the installed files may be found, not the compiler's or Qt's
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $run = Start-Process "$folder\Fritzing.exe" -PassThru
+          $title = ''
+          foreach ($second in 1..90) {
+            Start-Sleep 1
+            $run.Refresh()
+            if ($run.HasExited) { throw "Fritzing ended with $($run.ExitCode)." }
+            $title = $run.MainWindowTitle
+            if ($title -match 'Untitled Sketch') { break }
+          }
+          "Window: $title"
+          $run.Kill()
+          if ($title -notmatch 'Untitled Sketch') { throw 'Fritzing did not open its main window.' }
 
       - name: Keep the installer with this run
         uses: actions/upload-artifact@v4

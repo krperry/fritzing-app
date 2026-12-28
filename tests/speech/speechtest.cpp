@@ -604,6 +604,15 @@ static void testVisual()
 	_exit(code);
 }
 
+/** Qt tells nothing until a screen reader has asked about a window, so ask. */
+static void startReading()
+{
+#ifdef Q_OS_WIN
+	static constexpr LPARAM RootObject = -25;		// UiaRootObjectId
+	SendMessageW(HWND(tabs->window()->winId()), WM_GETOBJECT, 0, RootObject);
+#endif
+}
+
 static void run()
 {
 	Q_FOREACH (QWidget * window, QApplication::topLevelWidgets()) {
@@ -613,6 +622,8 @@ static void run()
 	if (tabs == nullptr) finish(1);
 	tabs->window()->activateWindow();
 	QTest::qWait(Settle);
+	startReading();
+	check(QAccessible::isActive(), "Fritzing tells screen readers what happens");
 	QAccessible::installUpdateHandler(listen);
 	for (int i = 0; i < tabs->count() && tabs->currentIndex() != 1; i++) press(Qt::Key_Tab, Qt::ControlModifier);
 
@@ -705,7 +716,6 @@ int main(int argc, char ** argv)
 	QSettings::setDefaultFormat(QSettings::IniFormat);
 	QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
 	Accessibility::pretendScreenReader(screenReader);
-	QAccessible::setActive(true);
 
 	auto * app = new FApplication(argc, argv);
 	app->init();
