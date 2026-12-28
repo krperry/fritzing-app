@@ -12,7 +12,8 @@ $stage = "$out\stage"
 $iscc = @('C:\tools\Inno Setup 6', "${env:ProgramFiles(x86)}\Inno Setup 6", "$env:LOCALAPPDATA\Programs\Inno Setup 6") |
     ForEach-Object { "$_\ISCC.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 was not found.' }
-$lrelease = 'C:\Qt\6.8.3\msvc2022_64\bin\lrelease.exe'
+$qt = if ($env:QT_ROOT) { $env:QT_ROOT } else { 'C:\Qt' }
+$lrelease = "$qt\6.8.3\msvc2022_64\bin\lrelease.exe"
 if (-not (Test-Path $lrelease)) { throw 'lrelease.exe from Qt was not found.' }
 $crt = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" | Select-Object -Last 1
 if (-not $crt) { throw 'The Visual C++ runtime files were not found.' }

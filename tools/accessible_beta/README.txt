@@ -25,6 +25,8 @@ Good to know
 - If Fritzing offers a new version, that is the normal one, without the
   Breadboard Grid.
 - Keep copies of sketches that matter to you. This is a test version.
+- With a screen reader, Ctrl+Tab to the Schematic or PCB view opens a list of
+  what is in the picture. It only reads; it cannot change the circuit.
 - You cannot move single parts in the Schematic and PCB views with the
   keyboard yet. Arrange Parts in the Routing menu places all the parts on
   the circuit board for you.

@@ -1,0 +1,86 @@
+# Builds the accessible version for Windows, tests it and makes an installer.
+# Each push to the accessible-breadboard branch does this; the installer is
+# then on the page of the run, under Artifacts. A tag such as accessible-beta2
+# also publishes the installer as a pre-release.
+name: Accessible beta
+
+on:
+  push:
+    branches: [accessible-breadboard]
+    tags: ['accessible-beta*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      QT_ROOT: C:\Qt
+      # the parts this version was tested with
+      PARTS_COMMIT: 27535f2f
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Use the 64-bit compiler
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $bat = "$env:RUNNER_TEMP\compiler.bat"
+          Set-Content $bat "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul", '@set'
+          foreach ($line in cmd /c $bat) {
+            $name, $value = $line -split '=', 2
+            if ($name -match '^(GITHUB|RUNNER|ACTIONS|__)' -or [Environment]::GetEnvironmentVariable($name) -eq $value) { continue }
+            "$name=$value" >> $env:GITHUB_ENV
+          }
+
+      - name: Get the libraries
+        run: ./tools/accessible_beta/get_libraries.ps1
+
+      - name: Build
+        shell: cmd
+        run: tools\accessible_beta\build.bat
+
+      - name: Get the parts
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git -c core.autocrlf=false clone --quiet --single-branch --branch develop https://github.com/fritzing/fritzing-parts.git ../fritzing-parts
+          git -C ../fritzing-parts config core.autocrlf false
+          git -C ../fritzing-parts checkout --quiet -B develop $env:PARTS_COMMIT
+          $parts = (Resolve-Path ../fritzing-parts).Path
+          $run = Start-Process release64\Fritzing.exe -ArgumentList '-pp', $parts, '-db', "$parts\parts.db" -PassThru
+          if (-not $run.WaitForExit(600000)) { $run.Kill(); throw 'Making the parts database took too long.' }
+          if ((Get-Item "$parts\parts.db").Length -lt 1MB) { throw 'The parts database is too small.' }
+
+      - name: Test what screen readers are told
+        timeout-minutes: 5
+        shell: cmd
+        run: release64\SpeechTest.exe
+
+      - name: Make the installer
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^accessible-', '' } else { "test-$($env:GITHUB_SHA.Substring(0, 8))" }
+          ./tools/accessible_beta/make_beta.ps1 -Version $version
+
+      - name: Keep the installer with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: build/beta/*-Setup.exe
+          if-no-files-found: error
+
+      - name: Publish the pre-release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $setup = (Get-Item build/beta/*-Setup.exe).FullName
+          $version = $env:GITHUB_REF_NAME -replace '^accessible-', ''
+          gh release create $env:GITHUB_REF_NAME $setup tutorial.md --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --title "Fritzing Accessible Beta, $version" --notes-file tools/accessible_beta/release_notes.md
