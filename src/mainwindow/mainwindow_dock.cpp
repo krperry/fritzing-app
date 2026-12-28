@@ -554,6 +554,9 @@ void MainWindow::nameArrival() {
 	else if (qobject_cast<SketchWidget *>(focused) != nullptr) {
 		Accessibility::readAs(focused, tr("%1. Picture", "sketch and view name").arg(arrival));
 	}
+	else if (m_programView != nullptr && m_programView->currentProgramTab() != nullptr && focused == m_programView->currentProgramTab()->codeEditor()) {
+		Accessibility::readAs(focused, tr("%1. Editor", "sketch and view name").arg(arrival));
+	}
 	else {
 		QString name = focused->accessibleName();
 		QAccessibleInterface * item = QAccessible::queryAccessibleInterface(focused);
@@ -586,8 +589,11 @@ void MainWindow::focusCurrentView() {
 		return;
 	}
 	if (m_programView != nullptr && page->isAncestorOf(m_programView)) {
-		// stay on the tab, and let Tab go from there into the code
-		if (ProgramTab * codeTab = m_programView->currentProgramTab()) setTabOrder(tabs->tabBar(), codeTab->codeEditor());
+		// Tab types a tab in the code, but Ctrl+Tab and F6 leave it
+		if (ProgramTab * codeTab = m_programView->currentProgramTab()) {
+			codeTab->codeEditor()->setFocus(Qt::ShortcutFocusReason);
+			return;
+		}
 	}
 	tabs->tabBar()->setFocus(Qt::ShortcutFocusReason);
 }

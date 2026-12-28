@@ -13,9 +13,8 @@ the documentation can be updated. Add to it whenever something changes.
 - **Switching the active copper layer** in the PCB view moved from
   Ctrl+Shift+Tab to Ctrl+Shift+L, because Ctrl+Shift+Tab now goes to the
   previous view tab. Ctrl+Shift+1, 2 and 3 still choose a layer directly.
-- **Going to the Code view with Ctrl+Tab** leaves the keyboard on the Code
-  tab, and Tab then moves into the code. Clicking the tab still goes straight
-  into the code.
+- **Going to the Code view with Ctrl+Tab** puts the keyboard in the code, as
+  clicking the tab does. Tab types a tab there; F6 or Ctrl+Tab leaves it.
 - **View menu** has three new commands: Explore Breadboard Grid
   (Ctrl+Shift+B), Next Area (F6) and Previous Area (Shift+F6). They are also
   in the View menu of the Code view.
@@ -164,7 +163,8 @@ recent sketch is no longer a Tab stop.
 - Ctrl+Tab and Ctrl+Shift+Tab speak once, about the place you land on. In the
   Breadboard view that is the sketch name, the tab, the hole and what is in
   it. In the Welcome view it is the newest recent sketch. The Schematic and
-  PCB views, and the Code tab, just give the sketch name and the tab.
+  PCB views just give the sketch name and the tab, and the Code view also
+  says that this is the editor.
 - The window title no longer has the name of the view, such as
   "[Breadboard View]", because it was read again each time it changed.
 - Coming back to Fritzing from another program reads the sketch name, the tab

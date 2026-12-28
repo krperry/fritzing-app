@@ -36,6 +36,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStandardPaths>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTextEdit>
 #include <QTextStream>
 #include <QTimer>
 #include <QtTest/QSignalSpy>
@@ -225,7 +226,7 @@ static void testTabs()
 		sketch + "Breadboard tab selected. " + hole,
 		sketch + "Schematic tab selected. Picture",
 		sketch + "PCB tab selected. Picture",
-		sketch + "Code"		// the tab itself: screen readers add "tab selected"
+		sketch + "Code tab selected. Editor"
 	};
 	const QString title = tabs->window()->windowTitle();
 	for (int direction : {1, -1}) {
@@ -300,6 +301,33 @@ static void testWelcome()
 	}
 }
 
+static void testCode()
+{
+	while (tabs->currentIndex() != 4) press(Qt::Key_Tab, Qt::ControlModifier);
+	auto * editor = qobject_cast<QTextEdit *>(QApplication::focusWidget());
+	check(editor != nullptr && !editor->isReadOnly(), "the Code tab goes straight to the editor");
+	if (editor == nullptr) return;
+
+	QTest::keyClicks(editor, "int one;");
+	QTest::keyClick(editor, Qt::Key_Return);
+	QTest::keyClicks(editor, "int two;");
+	QAccessibleInterface * item = QAccessible::queryAccessibleInterface(editor);
+	QAccessibleTextInterface * text = item->textInterface();
+	check(text != nullptr && item->state().editable && item->state().focused, "a screen reader can use it as an editor");
+	if (text == nullptr) return;
+	auto line = [text]() {
+		int start = 0, end = 0;
+		return text->textAtOffset(text->cursorPosition(), QAccessible::LineBoundary, &start, &end).trimmed();
+	};
+	check(line() == "int two;", "the line with the cursor can be read", line());
+	QTest::keyClick(editor, Qt::Key_Up);
+	check(line() == "int one;", "Up moves to the line above", line());
+
+	readings.clear();
+	press(Qt::Key_F6);
+	check(QApplication::focusWidget() != editor && !readings.isEmpty(), "F6 leaves the editor", readings.join(" / "));
+}
+
 [[noreturn]] static void finish(int code)
 {
 	out << (code == 0 ? "PASSED\n" : QString("%1 FAILED\n").arg(failures));
@@ -328,6 +356,7 @@ static void run()
 	testTabs();
 	testReturn();
 	testWelcome();
+	testCode();
 	finish(failures == 0 ? 0 : 1);
 }
 
