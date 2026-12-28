@@ -462,7 +462,7 @@ Soldering and boards made to be read by touch are not part of this.
 The test circuit is a light detector for a blind person, with a pitch that
 rises as the light gets brighter. The design is in
 `audible_light_detector.md`. A test program has taken it from breadboard
-wiring to a checked zip. Arranged, its board is 39 by 47 millimeters.
+wiring to a checked zip. Arranged, its board is 45 by 52 millimeters.
 Before, it was the standard 84.6 by 56.3.
 
 Done when: a board maker accepts the zip for the light detector, and the

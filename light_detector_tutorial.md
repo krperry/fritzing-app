@@ -4,17 +4,19 @@ This takes you from an empty sketch to one zip file that you can send to a
 board maker, using only the keyboard. What the circuit does, and the parts to
 buy, are in `audible_light_detector.md`.
 
-A test program did steps 2 to 4 with key presses, and used the forms in steps
-1 and 5. The circuit matched every connection in the design, and the board
-passed the design check. The circuit itself has not been built yet, so try it
-on a real breadboard before you order boards.
+The timer's Ground pin goes at E27, and every other part is placed to match.
+
+These steps were done in Fritzing with JAWS running, using the holes given
+here. The circuit matched every connection in the design, and the board passed
+the design check. The circuit itself has not been built yet, so try it on a
+real breadboard before you order boards.
 
 ## Before you start
 
 - Open Fritzing and start a new sketch with Ctrl+N.
 - Press Ctrl+Shift+B to go to the Breadboard Grid. You should hear a hole
   name.
-- To go to a hole, press Ctrl+G, type its name, such as E20, and press Enter.
+- To go to a hole, press Ctrl+G, type its name, such as E27, and press Enter.
 - If something goes wrong, press Ctrl+Z to undo it.
 - Save often with Ctrl+S.
 
@@ -63,34 +65,39 @@ You only do this once. If a search for "phototransistor" already finds
 
 Keep to this order, so that Fritzing gives the parts the names used here.
 
-1. **U1, the timer.** Go to E20. Search for "555" and choose "555 Timer,
-   package DIP8 [THT]". You hear Ground at E20.
-2. **R1.** Go to J17. Search for "resistor" and choose "220 Ω Resistor,
-   package THT, pin spacing 400 mil". It goes from J17 to J21. Set its value
+1. **U1, the timer.** Go to E27. Search for "555" and choose "555 Timer,
+   package DIP8 [THT]". You hear Ground at E27.
+   The other pins are Trigger E28, Output E29, Reset E30, Control Voltage F30,
+   Threshold F29, Discharge F28 and Vcc Supply Voltage F27.
+2. **R1.** Go to J24. Search for "resistor" and choose "220 Ω Resistor,
+   package THT, pin spacing 400 mil". It goes from J24 to J28. Set its value
    to 47k.
-3. **R2.** Go to H21. Place the same resistor, from H21 to H25. Set it to
+3. **R2.** Go to H28. Place the same resistor, from H28 to H32. Set it to
    2.2k.
-4. **R3.** Go to I9. Place the same resistor, from I9 to I13. Set it to 1k.
-5. **R4.** Go to A22. Place the same resistor, from A22 to A26. Set it to 330.
-6. **C1.** Go to B20. Search for "ceramic capacitor" and choose "Ceramic
-   Capacitor, package 100 mil [THT, multilayer]". It goes from B20 to B21. It
+4. **R3.** Go to I16. Place the same resistor, from I16 to I20. Set it to 1k.
+5. **R4.** Go to A29. Place the same resistor, from A29 to A33. Set it to 330.
+6. **C1.** Go to B27. Search for "ceramic capacitor" and choose "Ceramic
+   Capacitor, package 100 mil [THT, multilayer]". It goes from B27 to B28. It
    is already 100 nF.
-7. **C2.** Go to G19. Place the same capacitor, from G19 to G20. Leave it at
+7. **C2.** Go to G26. Place the same capacitor, from G26 to G27. Leave it at
    100 nF.
-8. **C3.** Go to J23. Place the same capacitor, from J23 to J24. Set it to
+8. **C3.** Go to J30. Place the same capacitor, from J30 to J31. Set it to
    10n.
-9. **C4.** Go to J28. Search for "electrolytic capacitor" and choose
+9. **C4.** Go to J35. Search for "electrolytic capacitor" and choose
    "Electrolytic Capacitor, package 100 mil [THT, electrolytic]". Minus goes
-   to J28 and plus to J29. Set it to 10u.
-10. **Q1, the light sensor.** Go to G12. Search for "phototransistor" and
-    choose "Phototransistor TEPT4400". The emitter goes to G12 and the
-    collector to G13.
-11. **SG1, the piezo.** Go to B26. Search for "buzzer 12mm" and choose "Buzzer
+   to J35 and plus to J36. Set it to 10u.
+10. **Q1, the light sensor.** Go to G19. Search for "phototransistor" and
+    choose "Phototransistor TEPT4400". The emitter goes to G19 and the
+    collector to G20.
+11. **SG1, the piezo.** Go to B41. Search for "buzzer 12mm" and choose "Buzzer
     12mm, variant pth, package buzzer-12mm". Press R once to turn it. Pin 1
-    goes to B26 and pin 2 to B33.
-12. **S1, the button.** Go to E5. Search for "pushbutton" and choose
-    "Pushbutton, package [THT]". It has pins at E5, E7, F5 and F7.
-13. **BAT1, the battery.** Stay in the grid. Search for "20pth" and choose
+    goes to B41 and pin 2 to B48.
+12. **R5, the volume knob.** Go to B35. Search for "rotary potentiometer" and
+    choose "Rotary Potentiometer (Small), package THT". You hear leg1 in B35,
+    wiper in B36 and leg2 in B37. It is already 10k.
+13. **S1, the button.** Go to E12. Search for "pushbutton" and choose
+    "Pushbutton, package [THT]". It has pins at E12, E14, F12 and F14.
+14. **BAT1, the battery.** Stay in the grid. Search for "20pth" and choose
     "Battery Holders, variant 20pth, package battcom_20mm_pth". Press O to put
     it beside the breadboard.
 
@@ -99,62 +106,68 @@ are the same parts.
 
 ## Step 3: Add the wires
 
-There are 16 wires. Rail Y is the red one, for plus. Rail Z is the black one,
+There are 19 wires. Rail Y is the red one, for plus. Rail Z is the black one,
 for minus.
 
 Between parts:
 
-1. D21 to G22. This joins the timer's trigger and threshold.
-2. I25 to I22. This joins R2 to the threshold.
-3. J12 to I21. This joins the light sensor to the timer.
+1. D28 to G29. This joins the timer's trigger and threshold.
+2. I32 to I29. This joins R2 to the threshold.
+3. J19 to I28. This joins the light sensor to the timer.
+4. B33 to A37. This joins R4 to the loud end of the knob.
+5. A36 to A41. This joins the middle of the knob to the piezo.
 
 To plus:
 
-4. G17 to Y17, for R1.
-5. I20 to Y21, for the timer and C2.
-6. A23 to Y23, for the timer's reset.
-7. J9 to Y9, for R3.
-8. I29 to Y29, for C4 plus.
-9. J5 to Y5, for the button.
+6. G24 to Y24, for R1.
+7. I27 to Y28, for the timer and C2.
+8. A30 to Y30, for the timer's reset.
+9. J16 to Y16, for R3.
+10. I36 to Y36, for C4 plus.
+11. J12 to Y12, for the button.
+12. A35 to Y35, for the quiet end of the knob.
+13. A48 to Y48, for the piezo.
 
 To minus:
 
-10. A20 to Z21, for the timer and C1.
-11. H19 to Z19, for C2.
-12. H24 to Z24, for C3.
-13. I28 to Z28, for C4 minus.
-14. A33 to Z33, for the piezo.
+14. A27 to Z28, for the timer and C1.
+15. H26 to Z27, for C2.
+16. H31 to Z31, for C3.
+17. I35 to Z35, for C4 minus.
 
 To the battery, which is beside the breadboard:
 
-15. Press L for the parts list. On BAT1, press Right Arrow to open it, go down
-    to the plus pin, and press W. Press Ctrl+Shift+B, go to A7 and press W.
-16. Press L again, go to the minus pin of BAT1, and press W. Press
-    Ctrl+Shift+B, go to Z3 and press W.
+18. Press L for the parts list. On BAT1, press Right Arrow to open it, go down
+    to the plus pin, and press W. Press Ctrl+Shift+B, go to A14 and press W.
+19. Press L again, go to the minus pin of BAT1, and press W. Press
+    Ctrl+Shift+B, go to Z10 and press W.
 
 ## Step 4: Check the circuit
 
 Press T for the Circuit Report. It should say:
 
 - **Problems:** none found.
-- **Wires:** 16.
-- **Pins that are joined together:** 9 groups. They can be in any order:
+- **Wires:** 19.
+- **Pins that are joined together:** 10 groups. They can be in any order:
   - BAT1 plus, S1 pins 1 and 2
-  - BAT1 minus, C1 pin 0, C2 pin 0, C3 pin 1, C4 minus, SG1 pin 2, U1 Ground
+  - BAT1 minus, C1 pin 0, C2 pin 0, C3 pin 1, C4 minus, U1 Ground
   - C1 pin 1, R2 pin 1, U1 Threshold, U1 Trigger
-  - C2 pin 1, C4 plus, R1 pin 0, R3 pin 0, S1 pins 3 and 4, U1 Reset, U1 Vcc
-    Supply Voltage
+  - C2 pin 1, C4 plus, R1 pin 0, R3 pin 0, R5 leg1, S1 pins 3 and 4, SG1 pin
+    2, U1 Reset, U1 Vcc Supply Voltage
   - C3 pin 0, U1 Control Voltage
   - Q1 emitter, R1 pin 1, R2 pin 0, U1 Discharge
   - Q1 collector, R3 pin 1
   - R4 pin 0, U1 Output
-  - R4 pin 1, SG1 pin 1
+  - R4 pin 1, R5 leg2
+  - R5 wiper, SG1 pin 1
 
 Save the sketch now.
 
 This is also the point to build it on a real breadboard, using the same holes.
 The legs of a real piezo are much closer together than Fritzing's picture. Put
-it anywhere, and use wires to join it to A26 and A33.
+it anywhere, and use wires to join it to C41 and C48. If the knob does not sit
+firmly in the holes, join it with wires too. Its left, middle and right legs
+go to columns 35, 36 and 37. Turn it clockwise for louder.
 
 ## Step 5: Make the circuit board
 
@@ -167,9 +180,9 @@ it anywhere, and use wires to join it to A26 and A33.
 4. Press Enter for OK, and wait. It can take up to a minute.
 5. Choose where to save the zip file.
 6. Read the result. It gives the size of the board, the side that Q1 is on,
-   and the number of holes, which is 34 or a few more.
+   and the number of holes, which is 39 or a few more.
 
-With Q1 at an edge, the test made a board of 39 by 47 millimeters.
+With Q1 at an edge, the test made a board of 45 by 52 millimeters.
 
 ## Step 6: Check the board
 
@@ -185,5 +198,5 @@ Send the zip file to a board maker. Tell them, or choose on their website:
 - The size that Fritzing told you
 - 1.6 millimeters thick, which is the usual choice
 
-Before you order, check that the real battery holder, button and piezo fit the
-shapes on the board. Order the smallest number first and try one.
+Before you order, check that the real battery holder, button, piezo and knob
+fit the shapes on the board. Order the smallest number first and try one.
