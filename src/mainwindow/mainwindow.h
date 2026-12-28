@@ -683,6 +683,8 @@ protected:
 	void createViewTabShortcuts();
 	void stepViewTab(int direction);
 	void focusCurrentView();
+	void nameArrival();
+	void readReturn();
 	void focusStartingView();
 	void showEvent(QShowEvent * event) override;
 	void dontKeepMargins();
@@ -911,6 +913,7 @@ protected:
 	QAction *m_showWelcomeAct = nullptr;
 	QAction *m_showBreadboardAct = nullptr;
 	QAction *m_showBreadboardGridAct = nullptr;
+	bool m_away = false;		// in another program
 	QAction *m_nextAreaAct = nullptr;
 	QAction *m_previousAreaAct = nullptr;
 	QAction *m_showSchematicAct = nullptr;

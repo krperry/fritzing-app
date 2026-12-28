@@ -207,4 +207,13 @@ include(pri/clipper1detect.pri)
 TARGET = Fritzing
 TEMPLATE = app
 
+# checks what a screen reader is told, see tests/speech/README.md
+speechtest {
+    SOURCES -= src/main.cpp
+    SOURCES += tests/speech/speechtest.cpp
+    QT += testlib
+    CONFIG += console
+    TARGET = SpeechTest
+}
+
 !build_pass:message("libs $$LIBS")

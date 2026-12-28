@@ -21,6 +21,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "breadboardgridpanel.h"
 
 #include "announce.h"
+#include "quietaccessible.h"
+#include "insidedialog.h"
 #include "breadboardgridmodel.h"
 #include "circuittext.h"
 #include "circuittextdialog.h"
@@ -40,6 +42,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QAbstractButton>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -47,6 +50,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QSet>
@@ -73,8 +77,9 @@ static constexpr int DeleteDelay = 250;		// ms, longer than the undo stack takes
 
 BreadboardGridView::BreadboardGridView(QWidget * parent) : QTableView(parent)
 {
+	QuietAccessible::install();
 	setObjectName("breadboardGridView");
-	setAccessibleName(tr("Breadboard grid"));
+	setArrival(QString());
 	setSelectionMode(QAbstractItemView::SingleSelection);
 	setEditTriggers(QAbstractItemView::NoEditTriggers);
 	setTabKeyNavigation(false);			// Tab leaves the grid
@@ -211,10 +216,37 @@ void BreadboardGridView::focusInEvent(QFocusEvent * event)
 	QTableView::focusInEvent(event);
 }
 
+void BreadboardGridView::focusOutEvent(QFocusEvent * event)
+{
+	setArrival(QString());
+	// the user knows this hole, so coming back to it is read in few words
+	if (grid() != nullptr) grid()->setKnownHole(currentIndex());
+	QTableView::focusOutEvent(event);
+}
+
+void BreadboardGridView::setArrival(const QString & arrival)
+{
+	const bool hasHole = grid() != nullptr && currentIndex().isValid();
+	// without a breadboard there is no hole to read, only the table itself
+	setAccessibleName((arrival.isEmpty() || hasHole) ? tr("Breadboard grid") : arrival);
+	if (grid() == nullptr) return;
+	grid()->setReading(QString());
+	grid()->setArrival(arrival);
+	if (hasHole && !arrival.isEmpty()) {
+		grid()->setSpokenPrefix(currentIndex(), QString());
+		grid()->setKnownHole(QModelIndex());
+	}
+}
+
 void BreadboardGridView::currentChanged(const QModelIndex & current, const QModelIndex & previous)
 {
 	// Set the extra words first: the base class tells the screen reader to
 	// read the cell.
+	if (grid() != nullptr) {
+		grid()->setReading(QString());
+		grid()->setArrival(QString());
+		grid()->setKnownHole(QModelIndex());
+	}
 	if (grid() != nullptr && current.isValid()) {
 		QStringList prefix;
 		if (!m_requestedPrefix.isEmpty()) prefix << m_requestedPrefix;
@@ -250,16 +282,29 @@ void BreadboardGridView::goTo(const QModelIndex & index, const QString & spokenP
 
 void BreadboardGridView::goToHole()
 {
-	bool ok = false;
-	const QString text = QInputDialog::getText(this, tr("Go to hole"), tr("Hole, such as E12:"), QLineEdit::Normal, QString(), &ok);
-	if (!ok) return;
+	InsideDialog dialog(tr("Go to hole"), this);
+	auto * layout = new QVBoxLayout(&dialog);
+	auto * label = new QLabel(tr("Hole, such as E12:"), &dialog);
+	auto * edit = new QLineEdit(&dialog);
+	label->setBuddy(edit);
+	auto * buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	layout->addWidget(label);
+	layout->addWidget(edit);
+	layout->addWidget(buttons);
+	connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	edit->setFocus();
+	if (dialog.exec() != QDialog::Accepted) return;
+	const QString text = edit->text();
 
 	int row = 0, column = 0;
 	if (!grid()->layout().parseHoleName(text, row, column)) {
 		Q_EMIT messageReady(tr("There is no hole called %1 on this breadboard.").arg(text.trimmed()));
 		return;
 	}
-	goTo(grid()->index(row, column));
+	// if this is the same hole, it is read because the focus comes back to it
+	const QModelIndex index = grid()->index(row, column);
+	if (index != currentIndex()) goTo(index);
 }
 
 void BreadboardGridView::goToSection(int direction)
@@ -642,6 +687,7 @@ void BreadboardGridPanel::showHole(const QModelIndex & index)
 
 void BreadboardGridPanel::showMessage(const QString & message)
 {
+	m_model->setReading(QString());
 	m_details->setPlainText(message);
 	QWidget * source = m_parts->hasFocus() ? static_cast<QWidget *>(m_parts) : m_view;
 	Accessibility::announce(source, message);
@@ -702,7 +748,7 @@ void BreadboardGridPanel::choosePart()
 		putBeside();
 		return;
 	}
-	startHolding(part, QString());
+	startHolding(part, QString(), true);
 }
 
 void BreadboardGridPanel::pickUp(int quarterTurns)
@@ -732,7 +778,7 @@ void BreadboardGridPanel::pickUp(int quarterTurns)
 	startHolding(held, pinID);
 }
 
-void BreadboardGridPanel::startHolding(const HeldPart & part, const QString & anchorID)
+void BreadboardGridPanel::startHolding(const HeldPart & part, const QString & anchorID, bool arriving)
 {
 	m_held = part;
 	m_anchor = -1;
@@ -766,6 +812,11 @@ void BreadboardGridPanel::startHolding(const HeldPart & part, const QString & an
 	}
 	else if (misses && m_heldModel != nullptr) {
 		message += tr(". Press O to put it beside the breadboard instead.");
+	}
+	if (arriving && QAccessible::isActive()) {
+		m_details->setPlainText(message);
+		m_model->setReading(message);
+		return;
 	}
 	showMessage(message);
 }

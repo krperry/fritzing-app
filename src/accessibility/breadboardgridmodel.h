@@ -63,6 +63,15 @@ public:
 
 	// extra words spoken before the hole the next time it is read
 	void setSpokenPrefix(const QModelIndex & index, const QString & prefix);
+	// where the user has just arrived, such as the name of the tab; only for
+	// the screen reader's own reading of the cell, not for messages
+	void setArrival(const QString & arrival) { m_arrival = arrival; }
+
+	// all that the screen reader reads for the current hole, if not empty
+	void setReading(const QString & reading) { m_reading = reading; }
+	// a hole that the screen reader has read before: only its name and
+	// what is in it are read again, until this is changed
+	void setKnownHole(const QModelIndex & index) { m_knownHole = index; }
 
 	QString shortDescription(const QModelIndex & index) const;
 	QString details(const QModelIndex & index) const;
@@ -98,6 +107,7 @@ public:
 	QStringList attachments(ConnectorItem * connector) const;
 
 protected:
+	QString nameAndContents(const QModelIndex & index) const;
 	QList<ConnectorItem *> strip(ConnectorItem * hole) const;
 
 	QPointer<ItemBase> m_breadboard;
@@ -106,6 +116,9 @@ protected:
 	QHash<QString, QList<int>> m_buses;
 	QPersistentModelIndex m_prefixIndex;
 	QString m_prefix;
+	QString m_arrival;
+	QString m_reading;
+	QPersistentModelIndex m_knownHole;
 	std::function<QString(const QModelIndex &)> m_describer;
 	SpeechSettings::HoleSpeech m_holeSpeech = SpeechSettings::HoleAndStrip;
 };

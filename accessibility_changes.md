@@ -148,13 +148,39 @@ different on the screen. They include the Parts bin menu button, the part
 search field, every Inspector field, the zoom controls, the Welcome page
 lists, and the unclear buttons in Preferences and the Parts Editor.
 
-One small change on the Welcome page: the empty, invisible button after a
+On the Welcome page, the keyboard can now reach New Sketch, Open Sketch,
+Projects, Blog, the web page links, All Tips and Next Tip, and Enter or Space
+presses them. Before, they only worked with a mouse. In the lists of recent
+sketches and news, the arrow keys choose and Enter opens, and each list is one
+Tab stop. The tip of the day is read when Tab comes to it.
+
+One more small change on the Welcome page: the empty, invisible button after a
 recent sketch is no longer a Tab stop.
 
 ## Changes only when a screen reader is running (Windows)
 
 - When a sketch opens in the Breadboard view, or you move to that tab with
   Ctrl+Tab, the Breadboard Grid opens and the keyboard moves into it.
+- Ctrl+Tab and Ctrl+Shift+Tab speak once, about the place you land on. In the
+  Breadboard view that is the sketch name, the tab, the hole and what is in
+  it. In the Welcome view it is the newest recent sketch. The Schematic and
+  PCB views, and the Code tab, just give the sketch name and the tab.
+- The window title no longer has the name of the view, such as
+  "[Breadboard View]", because it was read again each time it changed.
+- Coming back to Fritzing from another program reads the sketch name, the tab
+  and the control that has the keyboard, as after Ctrl+Tab.
+- Lists on the Welcome page and in Choose a Part have their name read once,
+  with the first item, not twice.
+- Coming back to the Breadboard Grid, such as after Escape in the part search
+  or in Go to Hole, reads only the hole and what is in it. The rest of the
+  strip is read again after moving. The grid is no longer given to screen
+  readers as a table, so they do not add its name, the column heading, or row
+  and column numbers.
+- Choose a Part and Go to Hole open inside the Fritzing window, not as
+  windows of their own, so that closing them does not read the window title.
+- The search field in Choose a Part no longer has the access key Alt+S,
+  because it was read out each time. The keyboard starts in that field, and
+  Up from the first result goes back to it.
 
 ## Keys on each system
 

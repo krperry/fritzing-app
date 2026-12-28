@@ -141,8 +141,13 @@ public:
 	void showEvent(QShowEvent * event);
 	void dragEnterEvent(QDragEnterEvent *event);
 	void updateRecent();
+	/** Puts the keyboard on the newest recent sketch. */
+	void focusRecent();
 
 protected:
+	bool eventFilter(QObject * object, QEvent * event) override;
+	void makeAccessible();
+	void nameTip();
 	void initLayout();
 	QWidget * initRecent();
 	QWidget * initBlog();

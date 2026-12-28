@@ -102,7 +102,9 @@ QVariant BreadboardGridModel::data(const QModelIndex & index, int role) const
 
 	switch (role) {
 	case Qt::AccessibleTextRole:
-		return shortDescription(index);
+		if (!m_reading.isEmpty()) return m_reading;
+		if (m_knownHole == index && !m_describer) return nameAndContents(index);
+		return m_arrival.isEmpty() ? shortDescription(index) : m_arrival + ". " + shortDescription(index);
 	case Qt::ToolTipRole:
 		return shortDescription(index).toHtmlEscaped();
 	case Qt::DisplayRole: {
@@ -263,6 +265,15 @@ QList<ConnectorItem *> BreadboardGridModel::strip(ConnectorItem * hole) const
 	return result;
 }
 
+QString BreadboardGridModel::nameAndContents(const QModelIndex & index) const
+{
+	const QString name = m_layout.holeName(index.row(), index.column());
+	ConnectorItem * hole = connectorAt(index);
+	if (hole == nullptr) return tr("%1, no hole").arg(name);
+	const QStringList here = attachments(hole);
+	return name + ", " + (here.isEmpty() ? tr("empty") : here.join(", "));
+}
+
 QString BreadboardGridModel::shortDescription(const QModelIndex & index) const
 {
 	if (!index.isValid()) return QString();
@@ -270,13 +281,10 @@ QString BreadboardGridModel::shortDescription(const QModelIndex & index) const
 	QString result;
 	if (m_prefixIndex == index && !m_prefix.isEmpty()) result = m_prefix + ". ";
 	if (m_describer) return result + m_describer(index);
-	result += m_layout.holeName(index.row(), index.column());
+	result += nameAndContents(index);
 
 	ConnectorItem * hole = connectorAt(index);
-	if (hole == nullptr) return tr("%1, no hole").arg(result);
-
-	const QStringList here = attachments(hole);
-	result += ", " + (here.isEmpty() ? tr("empty") : here.join(", "));
+	if (hole == nullptr) return result;
 	if (m_holeSpeech == SpeechSettings::HoleOnly) return result;
 	const bool everything = m_holeSpeech == SpeechSettings::Everything;
 	if (everything) Q_FOREACH (ItemBase * part, partsAt(index)) result += ", " + part->title();

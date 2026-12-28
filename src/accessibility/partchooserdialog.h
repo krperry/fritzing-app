@@ -21,7 +21,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef PARTCHOOSERDIALOG_H
 #define PARTCHOOSERDIALOG_H
 
-#include <QDialog>
+#include "insidedialog.h"
+
 #include <QPointer>
 #include <QStringList>
 #include <QTimer>
@@ -34,7 +35,7 @@ class QPushButton;
 class SketchWidget;
 
 /** Finds a part by typing a few words, and picks it from a plain list. */
-class PartChooserDialog : public QDialog
+class PartChooserDialog : public InsideDialog
 {
 	Q_OBJECT
 

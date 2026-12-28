@@ -1,0 +1,393 @@
+/*******************************************************************
+
+Part of the Fritzing project - http://fritzing.org
+Copyright (c) 2026 Fritzing
+
+Fritzing is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+Fritzing is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
+
+********************************************************************/
+
+// Runs the whole program, presses keys, and checks everything that is sent to
+// a screen reader: exactly one reading for each move, with nothing extra.
+// See README.md.
+
+#include "accessibility/announce.h"
+#include "accessibility/insidedialog.h"
+#include "fapplication.h"
+#include "mainwindow/mainwindow.h"
+
+#include <QAccessible>
+#include <QFile>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTabWidget>
+#include <QTemporaryDir>
+#include <QTextStream>
+#include <QTimer>
+#include <QtTest/QSignalSpy>
+#include <QtTest/QTest>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
+static constexpr int Settle = 250;			// ms after a key
+static constexpr int SearchTime = 900;		// ms for the part search
+static constexpr int StartTime = 1500;
+static constexpr int MostTabs = 40;
+
+static const QString RecentName = "example.fzz";
+
+static QTextStream out(stdout);
+static QStringList readings;
+static int failures = 0;
+static QTabWidget * tabs = nullptr;
+
+static QAccessibleInterface * focused(QAccessibleInterface * item)
+{
+	QAccessibleInterface * child = (item != nullptr) ? item->focusChild() : nullptr;
+	return (child != nullptr) ? child : item;
+}
+
+static void listen(QAccessibleEvent * event)
+{
+	switch (event->type()) {
+	case QAccessible::Focus:
+		if (QAccessibleInterface * item = focused(event->accessibleInterface())) {
+			// a list is read before its item, when the focus comes to it
+			QAccessibleInterface * parent = item->parent();
+			const QString list = (parent != nullptr && parent->role() == QAccessible::List) ? parent->text(QAccessible::Name) + " | " : QString();
+			readings << list + item->text(QAccessible::Name);
+		}
+		break;
+	case QAccessible::Announcement:
+		readings << "message: " + static_cast<QAccessibleAnnouncementEvent *>(event)->message();
+		break;
+	case QAccessible::Selection:
+		readings << "selection event";
+		break;
+	default:
+		break;
+	}
+}
+
+static void check(bool good, const QString & what, const QString & detail = QString())
+{
+	out << (good ? "ok      " : "FAILED  ") << what << (good || detail.isEmpty() ? "" : "\n        got: " + detail) << "\n";
+	out.flush();
+	if (!good) failures++;
+}
+
+static void checkReadings(const QStringList & expected, const QString & what)
+{
+	check(readings == expected, what, readings.join("\n             "));
+}
+
+static InsideDialog * dialog()
+{
+	Q_FOREACH (QWidget * window, QApplication::topLevelWidgets()) {
+		Q_FOREACH (InsideDialog * found, window->findChildren<InsideDialog *>()) {
+			if (found->isVisible()) return found;
+		}
+	}
+	return nullptr;
+}
+
+/** As real a key as possible, so that shortcuts work as they do for a person. */
+static void press(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+{
+	readings.clear();
+#ifdef Q_OS_WIN
+	const int code = (key == Qt::Key_Tab) ? VK_TAB : (key == Qt::Key_Escape) ? VK_ESCAPE : (key == Qt::Key_Return) ? VK_RETURN
+				   : (key == Qt::Key_Right) ? VK_RIGHT : (key == Qt::Key_Down) ? VK_DOWN : (key == Qt::Key_F6) ? VK_F6 : key;
+	BYTE before[256] {}, keys[256] {};
+	GetKeyboardState(before);
+	if (modifiers & Qt::ControlModifier) keys[VK_CONTROL] = keys[VK_LCONTROL] = 0x80;
+	if (modifiers & Qt::ShiftModifier) keys[VK_SHIFT] = keys[VK_LSHIFT] = 0x80;
+	keys[code] = 0x80;
+	SetKeyboardState(keys);
+	const HWND window = HWND(tabs->window()->winId());
+	const bool arrow = code == VK_RIGHT || code == VK_DOWN;
+	const LPARAM info = 1 | (LPARAM(MapVirtualKeyW(code, MAPVK_VK_TO_VSC)) << 16) | (arrow ? 1 << 24 : 0);
+	SendMessageW(window, WM_KEYDOWN, code, info);
+	keys[code] = 0;
+	SetKeyboardState(keys);
+	SendMessageW(window, WM_KEYUP, code, info | (LPARAM(3) << 30));
+	SetKeyboardState(before);
+#else
+	QTest::keyClick(QApplication::focusWidget(), Qt::Key(key), modifiers);
+#endif
+	QTest::qWait(Settle);
+}
+
+/** Does something while the dialog that the key opens is there. */
+static void pressAndThen(int key, Qt::KeyboardModifiers modifiers, const std::function<void()> & then)
+{
+	QTimer::singleShot(Settle, [then]() {
+		check(dialog() != nullptr && !dialog()->isWindow(), "the dialog is inside the window");
+		if (dialog() == nullptr) return;
+		then();
+	});
+	press(key, modifiers);
+}
+
+static void escapeDialog()
+{
+	readings.clear();
+	QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+}
+
+static void goTo(const QString & hole)
+{
+	pressAndThen(Qt::Key_G, Qt::ControlModifier, [hole]() {
+		readings.clear();
+		QTest::keyClicks(QApplication::focusWidget(), hole);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+	});
+}
+
+static void testGrid()
+{
+	goTo("E4");
+	check(readings.count() == 1 && readings.first().endsWith("E4, empty"), "going to a hole reads only that hole", readings.join(" / "));
+
+	pressAndThen(Qt::Key_P, Qt::NoModifier, []() {
+		QAccessibleInterface * edit = focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget()));
+		check(edit->text(QAccessible::Name) == "Search for a part, such as resistor:", "the search field has its name", edit->text(QAccessible::Name));
+		check(edit->text(QAccessible::Accelerator).isEmpty(), "the search field has no access key", edit->text(QAccessible::Accelerator));
+		escapeDialog();
+	});
+	checkReadings({"E4, empty"}, "Escape from the part search reads only the hole");
+
+	pressAndThen(Qt::Key_G, Qt::ControlModifier, escapeDialog);
+	checkReadings({"E4, empty"}, "Escape from Go to Hole reads only the hole");
+
+	// JAWS reads every name around the focus, and headings and positions in a table
+	QAccessibleInterface * hole = focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget()));
+	check(hole->role() == QAccessible::ListItem && hole->tableCellInterface() == nullptr, "a hole is not a table cell");
+	QStringList around;
+	for (QAccessibleInterface * up = hole->parent(); up != nullptr && up->object() != tabs->window(); up = up->parent()) {
+		if (up->role() == QAccessible::Window) around << "a window";
+		if (up->role() == QAccessible::Table) around << "a table";
+		if (!up->text(QAccessible::Name).isEmpty()) around << up->text(QAccessible::Name);
+	}
+	check(around.isEmpty(), "nothing around the hole has a name", around.join(" / "));
+
+	const int tab = tabs->currentIndex();
+	pressAndThen(Qt::Key_G, Qt::ControlModifier, [tab]() {
+		QWidget * edit = QApplication::focusWidget();
+		press(Qt::Key_Tab, Qt::ControlModifier);
+		press(Qt::Key_F6);
+		check(tabs->currentIndex() == tab && QApplication::focusWidget() == edit, "keys for the window do nothing while a dialog is open");
+		bool stays = true;
+		for (int i = 0; i < 3; i++) {
+			QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+			stays = stays && dialog()->isAncestorOf(QApplication::focusWidget());
+		}
+		check(stays && QApplication::focusWidget() == edit, "Tab goes around inside the dialog");
+		readings.clear();
+		QTest::keyClicks(edit, "E5");
+		QTest::keyClick(edit, Qt::Key_Return);
+	});
+	check(readings.count() == 1 && readings.first().endsWith("E5, empty"), "Enter still works after Tab", readings.join(" / "));
+
+	pressAndThen(Qt::Key_P, Qt::NoModifier, []() {
+		QTest::keyClicks(QApplication::focusWidget(), "555 timer");
+		QTest::qWait(SearchTime);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+		readings.clear();
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+	});
+	check(readings.count() == 1 && readings.first().startsWith("Holding 555 Timer. Ground at E5."), "choosing a part reads one message", readings.join(" / "));
+	press(Qt::Key_Escape);
+}
+
+static void testTabs()
+{
+	const QString sketch = "Untitled Sketch. ";
+	const QString hole = "E5, empty";
+	const QStringList expected {
+		sketch + "Welcome tab selected. Recent sketches list. " + RecentName,
+		sketch + "Breadboard tab selected. " + hole,
+		sketch + "Schematic tab selected. Picture",
+		sketch + "PCB tab selected. Picture",
+		sketch + "Code"		// the tab itself: screen readers add "tab selected"
+	};
+	const QString title = tabs->window()->windowTitle();
+	for (int direction : {1, -1}) {
+		for (int i = 0; i < tabs->count(); i++) {
+			press(Qt::Key_Tab, direction > 0 ? Qt::ControlModifier : Qt::ControlModifier | Qt::ShiftModifier);
+			const int now = tabs->currentIndex();
+			checkReadings({expected.value(now)}, QString("%1 to %2").arg(direction > 0 ? "Ctrl+Tab" : "Ctrl+Shift+Tab", tabs->tabText(now).trimmed()));
+			// a title that changes is read again
+			check(tabs->window()->windowTitle() == title, "the window title stays the same", tabs->window()->windowTitle());
+		}
+	}
+	press(Qt::Key_F6);
+	press(Qt::Key_F6, Qt::ShiftModifier);
+	check(readings.value(0) == hole, "the tab and sketch are not read again later", readings.join(" / "));
+	QAccessibleInterface * bar = QAccessible::queryAccessibleInterface(tabs->tabBar());
+	check(bar->text(QAccessible::Name).isEmpty(), "the tab bar does not repeat the tab", bar->text(QAccessible::Name));
+}
+
+static void testReturn()
+{
+#ifdef Q_OS_WIN
+	{
+		const HWND other = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 100, 100, nullptr, nullptr, nullptr, nullptr);
+		SetForegroundWindow(other);
+		QTest::qWait(Settle);
+		check(QGuiApplication::applicationState() != Qt::ApplicationActive, "another program is used");
+		readings.clear();
+		SetForegroundWindow(HWND(tabs->window()->winId()));
+		QTest::qWait(2 * Settle);
+		DestroyWindow(other);
+	}
+	checkReadings({"Untitled Sketch. Breadboard tab selected. E5, empty"}, "coming back from another program reads the place once");
+#endif
+}
+
+static void testWelcome()
+{
+	while (tabs->currentIndex() != 0) press(Qt::Key_Tab, Qt::ControlModifier);
+
+	QWidget * page = tabs->currentWidget();
+	Q_FOREACH (QWidget * child, page->findChildren<QWidget *>()) {
+		if (child->inherits("WelcomeView")) page = child;
+	}
+	QObject::disconnect(page, SIGNAL(recentSketch(const QString &, const QString &)), nullptr, nullptr);	// do not really open it
+	QSignalSpy opened(page, SIGNAL(recentSketch(const QString &, const QString &)));
+	check(opened.isValid() && page->inherits("WelcomeView"), "the Welcome page is found");
+	if (!opened.isValid()) return;
+	press(Qt::Key_Return);
+	check(opened.count() == 1 && opened.first().first().toString().endsWith(RecentName), "Enter opens a recent sketch");
+
+	QStringList reached;
+	bool named = true;
+	QWidget * first = QApplication::focusWidget();
+	for (int i = 0; i < MostTabs; i++) {
+		press(Qt::Key_Tab);
+		if (QApplication::focusWidget() == first || !tabs->currentWidget()->isAncestorOf(QApplication::focusWidget())) break;
+		if (readings.count() != 1 || readings.first().trimmed().isEmpty() || readings.first().endsWith("| ")) named = false;
+		reached << readings.join(" / ");
+	}
+	check(named, "everything on the Welcome page is read once, with a name", reached.join("\n             "));
+	Q_FOREACH (const QString & name, QStringList({"New Sketch", "Open Sketch", "Projects", "Blog", "Next Tip", "All Tips"})) {
+		check(reached.contains(name), name + " can be reached with Tab", reached.join("\n             "));
+	}
+	const bool tip = std::any_of(reached.begin(), reached.end(), [](const QString & name) { return name.startsWith("Tip of the Day: ") && name.length() > 25; });
+	check(tip, "the tip can be read", reached.join("\n             "));
+
+	Q_FOREACH (QLabel * label, tabs->currentWidget()->findChildren<QLabel *>("nextTip")) {
+		label->setFocus();
+		readings.clear();
+		press(Qt::Key_Return);
+		check(readings.count() == 1 && readings.first().startsWith("message: Tip of the Day: "), "Enter on Next Tip reads the new tip", readings.join(" / "));
+	}
+}
+
+[[noreturn]] static void finish(int code)
+{
+	out << (code == 0 ? "PASSED\n" : QString("%1 FAILED\n").arg(failures));
+	out.flush();
+	fflush(stdout);
+#ifdef Q_OS_WIN
+	// leave at once: saving questions would wait for an answer
+	TerminateProcess(GetCurrentProcess(), UINT(code));
+#endif
+	_exit(code);
+}
+
+static void run()
+{
+	Q_FOREACH (QWidget * window, QApplication::topLevelWidgets()) {
+		if (qobject_cast<MainWindow *>(window) != nullptr && window->isVisible()) tabs = window->findChild<QTabWidget *>("sketch_tabs");
+	}
+	check(tabs != nullptr, "Fritzing opens");
+	if (tabs == nullptr) finish(1);
+	tabs->window()->activateWindow();
+	QTest::qWait(Settle);
+	QAccessible::installUpdateHandler(listen);
+	for (int i = 0; i < tabs->count() && tabs->currentIndex() != 1; i++) press(Qt::Key_Tab, Qt::ControlModifier);
+
+	testGrid();
+	testTabs();
+	testReturn();
+	testWelcome();
+	finish(failures == 0 ? 0 : 1);
+}
+
+#ifdef Q_OS_WIN
+/** Starts this program again on a desktop of its own, away from the user's keys and screen reader. */
+static int runHidden(const QString & program)
+{
+	const std::wstring name = L"FritzingSpeechTest";
+	const HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+	if (desktop == nullptr) return 2;
+	std::wstring where = L"WinSta0\\" + name;
+	std::wstring command = L"\"" + program.toStdWString() + L"\" --here";
+	STARTUPINFOW start {};
+	start.cb = sizeof(start);
+	start.lpDesktop = where.data();
+	start.dwFlags = STARTF_USESTDHANDLES;
+	start.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+	start.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+	SetHandleInformation(start.hStdOutput, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+	SetHandleInformation(start.hStdError, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+	PROCESS_INFORMATION process {};
+	if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &process)) return 2;
+	static constexpr DWORD Longest = 90000;
+	DWORD code = 2;
+	if (WaitForSingleObject(process.hProcess, Longest) == WAIT_TIMEOUT) {
+		out << "FAILED  took too long\n";
+		TerminateProcess(process.hProcess, 2);
+	}
+	else GetExitCodeProcess(process.hProcess, &code);
+	CloseDesktop(desktop);
+	return int(code);
+}
+#endif
+
+int main(int argc, char ** argv)
+{
+#ifdef Q_OS_WIN
+	if (argc < 2 || qstrcmp(argv[1], "--here") != 0) {
+		wchar_t path[MAX_PATH];
+		GetModuleFileNameW(nullptr, path, MAX_PATH);
+		return runHidden(QString::fromWCharArray(path));
+	}
+	argc = 1;
+	qputenv("QT_QPA_PLATFORM", "windows:darkmode=0");
+#endif
+	// settings and parts of its own, not the user's
+	QTemporaryDir settings;
+	QStandardPaths::setTestModeEnabled(true);
+	QSettings::setDefaultFormat(QSettings::IniFormat);
+	QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+	Accessibility::pretendScreenReader();
+	QAccessible::setActive(true);
+
+	auto * app = new FApplication(argc, argv);
+	app->init();
+	QFile recent(settings.filePath(RecentName));
+	recent.open(QIODevice::WriteOnly);
+	recent.close();
+	QSettings().setValue("recentFileList", QStringList(recent.fileName()));
+	if (app->startup() != 0) return 2;
+	QTimer::singleShot(StartTime, run);
+	return app->exec();
+}

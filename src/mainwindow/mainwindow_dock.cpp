@@ -29,6 +29,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDockWidget>
 #include <QLineEdit>
 #include <QTimer>
+#include <memory>
 
 #include "mainwindow.h"
 #include "fdockwidget.h"
@@ -38,6 +39,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "accessibility/announce.h"
 #include "accessibility/breadboardgridpanel.h"
 #include "accessibility/focusoutline.h"
+#include "accessibility/quietaccessible.h"
 #include "infoview/htmlinfoview.h"
 #include "partsbinpalette/binmanager/binmanager.h"
 #include "partsbinpalette/partsbinpalettewidget.h"
@@ -45,6 +47,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "sketch/breadboardsketchwidget.h"
 #include "sketch/pcbsketchwidget.h"
 #include "sketch/schematicsketchwidget.h"
+#include "sketch/welcomeview.h"
 #include "waitpushundostack.h"
 #include "program/programtab.h"
 #include "program/programwindow.h"
@@ -60,6 +63,7 @@ static constexpr int UndoHistoryDefaultHeight = 70;
 static constexpr int BreadboardGridMinHeight = 200;
 static constexpr int BreadboardGridDefaultHeight = 320;
 static constexpr int InspectorDelay = 100;
+static constexpr int ReturnDelay = 250;		// ms
 static constexpr int UndoHistoryMinHeight = UndoHistoryDefaultHeight;
 const int MainWindow::DockMinWidth = 130;
 const int MainWindow::DockMinHeight = 30;
@@ -97,6 +101,7 @@ void MainWindow::createDockWindows()
 
 	if (m_breadboardGridPanel != nullptr) {
 		m_breadboardGridDock = makeDock(tr("Breadboard Grid", "dock widget title"), m_breadboardGridPanel, BreadboardGridMinHeight, BreadboardGridDefaultHeight, Qt::BottomDockWidgetArea);
+		QuietAccessible::makeQuiet(m_breadboardGridDock);
 		m_breadboardGridDock->hide();
 	}
 
@@ -492,6 +497,12 @@ void MainWindow::createViewTabShortcuts() {
 	add(QKeySequence(tabKey | Qt::Key_Tab), 1);
 	add(QKeySequence(tabKey | Qt::ShiftModifier | Qt::Key_Tab), -1);
 	FocusOutline::install();
+	QuietAccessible::makeQuiet(qobject_cast<QTabWidget *>(m_tabWidget)->tabBar());
+	connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+		if (state != Qt::ApplicationActive) m_away = true;
+		// another window or a dialog may be the one that is used next
+		else QTimer::singleShot(0, this, [this]() { if (!isActiveWindow()) m_away = false; });
+	});
 
 	// The View menu is hidden in the code view, and shortcuts that belong only
 	// to a hidden menu do nothing.
@@ -514,9 +525,41 @@ void MainWindow::stepViewTab(int direction) {
 		next = (next + direction + tabs->count()) % tabs->count();
 	} while (next != tabs->currentIndex() && !tabs->isTabEnabled(next));
 
+	// On the way, Qt moves the focus through other controls. Only the control
+	// it lands on is read, and its name says which tab and sketch this is.
+	Accessibility::QuietFocusMove quiet;
 	tabs->setCurrentIndex(next);
 	focusCurrentView();
-	Accessibility::announce(QApplication::focusWidget(), tr("%1 tab").arg(tabs->tabText(next).trimmed()));
+
+	nameArrival();
+}
+
+/** Puts the names of the sketch and the view in the next reading of the focused control. */
+void MainWindow::nameArrival() {
+	auto * tabs = qobject_cast<QTabWidget *>(m_tabWidget);
+	const int current = tabs->currentIndex();
+	const QString sketch = QFileInfo(fileName()).completeBaseName();
+	const QString view = tabs->tabText(current).trimmed();
+	const QString arrival = tr("%1. %2 tab selected", "sketch name, view name").arg(sketch, view);
+	QWidget * focused = QApplication::focusWidget();
+	if (focused == nullptr) return;
+	if (focused == m_breadboardGridPanel->gridWidget()) {
+		m_breadboardGridPanel->setArrival(arrival);
+	}
+	else if (focused == tabs->tabBar()) {
+		// screen readers say themselves that it is a tab, and selected
+		tabs->tabBar()->setAccessibleTabName(current, tr("%1. %2", "sketch name, view name").arg(sketch, view));
+		Accessibility::untilFocusLeaves(focused, [tabs, current]() { tabs->tabBar()->setAccessibleTabName(current, QString()); });
+	}
+	else if (qobject_cast<SketchWidget *>(focused) != nullptr) {
+		Accessibility::readAs(focused, tr("%1. Picture", "sketch and view name").arg(arrival));
+	}
+	else {
+		QString name = focused->accessibleName();
+		QAccessibleInterface * item = QAccessible::queryAccessibleInterface(focused);
+		if (name.isEmpty() && item != nullptr) name = item->text(QAccessible::Name);		// such as from its label
+		Accessibility::readAs(focused, tr("%1. %2", "sketch and view name, name of a control").arg(arrival, name));
+	}
 }
 
 void MainWindow::focusCurrentView() {
@@ -538,6 +581,10 @@ void MainWindow::focusCurrentView() {
 		m_pcbGraphicsView->setFocus(Qt::ShortcutFocusReason);
 		return;
 	}
+	if (m_welcomeView != nullptr && (page == m_welcomeView || page->isAncestorOf(m_welcomeView))) {
+		m_welcomeView->focusRecent();
+		return;
+	}
 	if (m_programView != nullptr && page->isAncestorOf(m_programView)) {
 		// stay on the tab, and let Tab go from there into the code
 		if (ProgramTab * codeTab = m_programView->currentProgramTab()) setTabOrder(tabs->tabBar(), codeTab->codeEditor());
@@ -554,6 +601,18 @@ void MainWindow::focusStartingView() {
 		// without a screen reader, leave the focus where it has always been
 		if (m_breadboardGridDock->isVisible() || Accessibility::screenReaderRunning()) focusCurrentView();
 	});
+}
+
+/** The user came back from another program. */
+void MainWindow::readReturn() {
+	if (!m_away) return;
+	m_away = false;
+	if (m_breadboardGridPanel == nullptr || !Accessibility::screenReaderRunning()) return;
+
+	// Qt tells about the focus right away, before a screen reader listens to
+	// this window. Tell it a moment later instead, as after Ctrl+Tab.
+	auto quiet = std::make_shared<Accessibility::QuietFocusMove>();
+	QTimer::singleShot(ReturnDelay, this, [this, quiet]() { if (isActiveWindow()) nameArrival(); });
 }
 
 void MainWindow::showEvent(QShowEvent * event) {

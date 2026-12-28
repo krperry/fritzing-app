@@ -22,13 +22,24 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #define ANNOUNCE_H
 
 #include <QAccessible>
+#include <QList>
+#include <QPair>
+#include <QPointer>
 #include <QString>
 #include <QWidget>
+#include <functional>
 
 namespace Accessibility {
 
 /** True if a screen reader has told the system it is running. Windows only. */
 bool screenReaderRunning();
+/** For tests: act as if a screen reader is running, whether it is or not. */
+void pretendScreenReader();
+
+/** Calls undo when the focus leaves the widget. A later call replaces it. */
+void untilFocusLeaves(QWidget * widget, const std::function<void()> & undo);
+/** Gives the widget another name to be read, until the focus leaves it. */
+void readAs(QWidget * widget, const QString & name);
 
 /**
  * Ask a running screen reader to speak a message. Needs Qt 6.8; on older
@@ -45,6 +56,32 @@ inline void announce(QWidget * source, const QString & message)
 	Q_UNUSED(message);
 #endif
 }
+
+/**
+ * While one of these exists, the screen reader is not told about focus and
+ * selection changes. At the end it is told once, about the control that has
+ * the focus then. Use it around code that moves the focus in several steps,
+ * so that only the place it lands on is read. Messages wait until after that.
+ * One inside another does nothing: the outer one tells everything at its end.
+ */
+class QuietFocusMove
+{
+public:
+	QuietFocusMove();
+	~QuietFocusMove();
+	QuietFocusMove(const QuietFocusMove &) = delete;
+	/** Tell the screen reader nothing at the end either. */
+	void cancel() { m_cancelled = true; }
+	QuietFocusMove & operator=(const QuietFocusMove &) = delete;
+
+private:
+	static void filter(QAccessibleEvent * event);
+
+	static QAccessible::UpdateHandler s_previous;
+	static int s_depth;
+	bool m_cancelled = false;
+	static QList<QPair<QPointer<QWidget>, QString>> s_messages;
+};
 
 }
 

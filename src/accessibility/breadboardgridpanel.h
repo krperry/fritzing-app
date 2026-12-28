@@ -60,6 +60,8 @@ public:
 
 	void goTo(const QModelIndex & index, const QString & spokenPrefix = QString());
 	void goToHole();
+	// words read before the current hole, until the user moves on
+	void setArrival(const QString & arrival);
 	void setHolding(bool holding) { m_holding = holding; }
 
 Q_SIGNALS:
@@ -95,6 +97,7 @@ protected:
 	bool event(QEvent * event) override;
 	void keyPressEvent(QKeyEvent * event) override;
 	void focusInEvent(QFocusEvent * event) override;
+	void focusOutEvent(QFocusEvent * event) override;
 	void currentChanged(const QModelIndex & current, const QModelIndex & previous) override;
 
 	BreadboardGridModel * grid() const;
@@ -117,6 +120,7 @@ public:
 	BreadboardGridPanel(SketchWidget * sketch, QUndoStack * undoStack, QWidget * parent = nullptr);
 
 	void focusGrid();
+	void setArrival(const QString & arrival) { m_view->setArrival(arrival); }
 	QWidget * gridWidget() const;
 	QWidget * partsWidget() const;
 	void setSimulator(Simulator * simulator);
@@ -187,7 +191,9 @@ protected:
 	bool checkFree();
 	void choosePart();
 	void pickUp(int quarterTurns);
-	void startHolding(const HeldPart & part, const QString & anchorID);
+	// arriving: the focus is just coming back to the grid, so the message is
+	// read as part of that
+	void startHolding(const HeldPart & part, const QString & anchorID, bool arriving = false);
 	void stopHolding();
 	void cancelHolding(const QString & message);
 	void turn();

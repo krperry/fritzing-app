@@ -21,6 +21,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "partchooserdialog.h"
 
 #include "announce.h"
+#include "quietaccessible.h"
 #include "model/modelpart.h"
 #include "partsbinpalette/binmanager/binmanager.h"
 #include "sketch/sketchwidget.h"
@@ -57,15 +58,15 @@ static QStringList coreBinIDs()
 	return result;
 }
 
-PartChooserDialog::PartChooserDialog(SketchWidget * sketch, QWidget * parent) : QDialog(parent), m_sketch(sketch)
+PartChooserDialog::PartChooserDialog(SketchWidget * sketch, QWidget * parent) : InsideDialog(tr("Choose a Part"), parent), m_sketch(sketch)
 {
-	setWindowTitle(tr("Choose a Part"));
 	m_commonIDs = coreBinIDs();
 	resize(520, 420);
 
 	auto * layout = new QVBoxLayout(this);
-	auto * searchLabel = new QLabel(tr("&Search for a part, such as resistor:"), this);
+	auto * searchLabel = new QLabel(tr("Search for a part, such as resistor:"), this);
 	m_searchEdit = new QLineEdit(this);
+	// no access key in the label: screen readers read it out every time
 	searchLabel->setBuddy(m_searchEdit);
 	layout->addWidget(searchLabel);
 	layout->addWidget(m_searchEdit);
@@ -75,6 +76,7 @@ PartChooserDialog::PartChooserDialog(SketchWidget * sketch, QWidget * parent) : 
 
 	m_results = new QListWidget(this);
 	m_results->setAccessibleName(tr("Parts found"));
+	QuietAccessible::makeQuiet(m_results);
 	layout->addWidget(m_results, 1);
 
 	m_description = new QLabel(this);
@@ -129,7 +131,7 @@ bool PartChooserDialog::eventFilter(QObject * object, QEvent * event)
 			}
 		}
 	}
-	return QDialog::eventFilter(object, event);
+	return InsideDialog::eventFilter(object, event);
 }
 
 QList<ModelPart *> PartChooserDialog::rank(const QList<ModelPart *> & parts, const QString & text, const QStringList & commonIDs)

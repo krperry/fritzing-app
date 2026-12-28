@@ -46,6 +46,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <quazip/quazipfile.h>
 
 #include "mainwindow.h"
+#include "accessibility/announce.h"
 #include "accessibility/breadboardgridpanel.h"
 #include "../debugdialog.h"
 #include "../infoview/htmlinfoview.h"
@@ -2570,6 +2571,9 @@ const QString MainWindow::fritzingTitle() {
 	}
 
 	QString fritzing = FritzingWindow::fritzingTitle();
+	// Screen readers read a title again whenever it changes, on top of the
+	// name of the tab. So keep it the same in all views for them.
+	if (Accessibility::screenReaderRunning()) return fritzing;
 	return tr("%1 - [%2]").arg(fritzing).arg(m_currentGraphicsView->viewName());
 }
 
@@ -2621,6 +2625,7 @@ void MainWindow::moveEvent(QMoveEvent * event) {
 bool MainWindow::event(QEvent * e) {
 	switch (e->type()) {
 	case QEvent::WindowActivate:
+		readReturn();
 		Q_EMIT changeActivationSignal(true, this);
 		break;
 	case QEvent::WindowDeactivate:

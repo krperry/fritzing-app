@@ -43,6 +43,10 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStyleOption>
 #include <QStyle>
 #include <QApplication>
+#include <QKeyEvent>
+
+#include "accessibility/announce.h"
+#include "accessibility/quietaccessible.h"
 
 ////////////////////////////////////////////////////////////
 
@@ -174,6 +178,7 @@ CustomListItem::CustomListItem(const QString &leftText, const QIcon &leftIcon, c
 
 	// the visible text can be cut short, or only a picture
 	leftButton->setAccessibleName(leftText);
+	leftButton->setFocusPolicy(Qt::ClickFocus);		// the list opens it with Enter
 	rightButton->setAccessibleName(rightText.isEmpty() ? rightData : tr("%1 web page").arg(rightText));
 	if (rightData.isEmpty()) {
 		// nothing to show or press, but keep its space
@@ -433,6 +438,64 @@ WelcomeView::WelcomeView(QWidget * parent) : QFrame(parent)
 
 	TipsAndTricks::initTipSets();
 	nextTip();
+	makeAccessible();
+}
+
+void WelcomeView::makeAccessible()
+{
+	// These are labels with links, which only a mouse could use. Pictures and
+	// links that do the same as another one are left out.
+	const QList<QPair<QString, QString>> links {
+		{ "recentText", QString() },
+		{ "headerTitle1", QString() },
+		{ "headerTitle2", QString() },
+		{ "blogLogoText", tr("%1 web page") },
+		{ "shopContentTextCaption", tr("Order a PCB from Fritzing Fab, web page") },
+		{ "allTips", QString() },
+		{ "nextTip", QString() }
+	};
+	static const QRegularExpression tags("<[^>]*>");
+	for (const auto & link : links) {
+		Q_FOREACH (QLabel * label, findChildren<QLabel *>(link.first)) {
+			if (label == m_fabLabel) continue;		// a heading that does nothing
+			QString name = link.second;
+			if (name.contains("%1")) name = name.arg(label->text().remove(tags).remove('.').trimmed());
+			QuietAccessible::makeButton(label, name);
+		}
+	}
+	// before the filters below, which choose the first item
+	QuietAccessible::makeQuiet(m_recentListWidget);
+	QuietAccessible::makeQuiet(m_blogListWidget);
+	QuietAccessible::makeQuiet(m_projectListWidget);
+	m_recentListWidget->installEventFilter(this);
+	m_blogListWidget->installEventFilter(this);
+	m_projectListWidget->installEventFilter(this);
+}
+
+bool WelcomeView::eventFilter(QObject * object, QEvent * event)
+{
+	auto * list = qobject_cast<QListWidget *>(object);
+	if (list != nullptr && event->type() == QEvent::FocusIn && list->currentItem() == nullptr && list->count() > 0) {
+		// start on an item; the coming focus change reads it
+		Accessibility::QuietFocusMove quiet;
+		quiet.cancel();
+		list->setCurrentRow(0);
+	}
+	if (list != nullptr && event->type() == QEvent::KeyPress && list->currentItem() != nullptr) {
+		const int key = static_cast<QKeyEvent *>(event)->key();
+		if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+			if (list == m_recentListWidget) recentSketchClicked(list->currentItem()->data(RefRole).toString());
+			else blogItemClicked(list->currentItem());
+			return true;
+		}
+	}
+	return QFrame::eventFilter(object, event);
+}
+
+void WelcomeView::focusRecent()
+{
+	if (m_recentListWidget->count() > 0) m_recentListWidget->setCurrentRow(0);
+	m_recentListWidget->setFocus(Qt::ShortcutFocusReason);
 }
 
 void WelcomeView::initLayout()
@@ -721,7 +784,7 @@ BlogListWidget * WelcomeView::createBlogContentFrame(const QString & url, const 
 
 	auto * listWidget = new BlogListWidget;
 	listWidget->setObjectName("blogList");
-	listWidget->setAccessibleName(urlText);
+	listWidget->setAccessibleName(QString(urlText).remove('.'));
 	listWidget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	listWidget->setItemDelegate(new BlogListDelegate(listWidget));
 	connect(listWidget, SIGNAL(itemClicked (QListWidgetItem *)), this, SLOT(blogItemClicked(QListWidgetItem *)));
@@ -812,6 +875,7 @@ void WelcomeView::updateRecent() {
 		QListWidgetItem *item = new QListWidgetItem(m_recentListWidget);
 		item->setSizeHint(customItem->sizeHint());
 		item->setData(Qt::AccessibleTextRole, leftText);
+		item->setData(RefRole, leftData);
 		m_recentListWidget->setItemWidget(item, customItem);
 	}
 
@@ -996,6 +1060,7 @@ void WelcomeView::readBlog(const QDomDocument & doc, bool doEmit, bool blog, con
 		text.replace("\n", " ");
 		text.replace("\t", " ");
 		item->setData(IntroRole, text);
+		item->setData(Qt::AccessibleDescriptionRole, text);
 		listWidget->addItem(item);
 
 		listWidget->imageRequestList() << stuff.value("img", "");
@@ -1133,6 +1198,18 @@ void WelcomeView::nextTip() {
 	if (!m_tip) return;
 
 	m_tip->setText(QString("<a href='tip' style='text-decoration:none; color:#2e94af;'>%1</a>").arg(TipsAndTricks::randomTip()));
+	nameTip();
+	if (QApplication::focusWidget() != nullptr && isAncestorOf(QApplication::focusWidget())) {
+		Accessibility::announce(QApplication::focusWidget(), findChild<QScrollArea *>("tipScrollArea")->accessibleName());
+	}
+}
+
+void WelcomeView::nameTip()
+{
+	// the area around the tip gets the focus, so its name has the text
+	static const QRegularExpression tags("<[^>]*>");
+	auto * area = findChild<QScrollArea *>("tipScrollArea");
+	if (area != nullptr) area->setAccessibleName(tr("Tip of the Day: %1").arg(m_tip->text().remove(tags).simplified()));
 }
 
 void WelcomeView::recentSketchClicked(const QString &data) {
