@@ -35,6 +35,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QListWidget>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QTextDocumentFragment>
 #include <QVBoxLayout>
 #include <QXmlStreamReader>
 
@@ -60,6 +61,7 @@ static QStringList coreBinIDs()
 
 PartChooserDialog::PartChooserDialog(SketchWidget * sketch, QWidget * parent) : InsideDialog(tr("Choose a Part"), parent), m_sketch(sketch)
 {
+	Accessibility::readOnlyFocus(this);
 	m_commonIDs = coreBinIDs();
 	resize(520, 420);
 
@@ -113,6 +115,10 @@ ModelPart * PartChooserDialog::chosenPart() const
 
 bool PartChooserDialog::eventFilter(QObject * object, QEvent * event)
 {
+	if (object == m_results && event->type() == QEvent::FocusIn && m_results->currentRow() < 0 && m_results->count() > 0) {
+		// Qt would go to the first result without selecting it
+		m_results->setCurrentRow(0);
+	}
 	if (event->type() == QEvent::KeyPress) {
 		const int key = static_cast<QKeyEvent *>(event)->key();
 		const bool enter = key == Qt::Key_Return || key == Qt::Key_Enter;
@@ -226,9 +232,7 @@ void PartChooserDialog::showDescription()
 		m_description->clear();
 		return;
 	}
-	static const QRegularExpression tags("<[^>]*>");
-	QString text = part->description();
-	text = text.remove(tags).simplified();
+	QString text = QTextDocumentFragment::fromHtml(part->description()).toPlainText().simplified();
 	if (text.length() > MaxDescription) text = text.left(MaxDescription) + "...";
 	m_description->setText(text);
 	if (QListWidgetItem * item = m_results->currentItem()) item->setData(Qt::AccessibleDescriptionRole, text);

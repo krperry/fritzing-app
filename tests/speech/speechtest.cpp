@@ -233,6 +233,25 @@ static void testGrid()
 	press(Qt::Key_Escape);
 }
 
+static void testChooser()
+{
+	pressAndThen(Qt::Key_P, Qt::NoModifier, []() {
+		QTest::keyClicks(QApplication::focusWidget(), "555");
+		QTest::qWait(SearchTime);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+		auto * list = qobject_cast<QListWidget *>(QApplication::focusWidget());
+		check(list != nullptr && list->currentItem() != nullptr && list->currentItem()->isSelected(), "Tab goes to the first result and selects it");
+		QString code;
+		for (int i = 0; list != nullptr && i < list->count(); i++) {
+			list->setCurrentRow(i);
+			const QString text = list->item(i)->data(Qt::AccessibleDescriptionRole).toString();
+			if (text.contains("white-space") || text.contains("&quot;") || text.contains('<')) code = text;
+		}
+		check(list != nullptr && list->count() > 1 && code.isEmpty(), "descriptions have no web page code", code);
+		escapeDialog();
+	});
+}
+
 /** F6 goes around the window. Each area is read once. */
 static void testAreas()
 {
@@ -581,6 +600,7 @@ static void run()
 	testGrid();
 	testTabs();
 	testAreas();
+	testChooser();
 	testReturn();
 	testWelcome();
 	placeTimer();
