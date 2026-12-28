@@ -69,6 +69,14 @@ void PcbText::collectParts(SketchWidget * breadboard)
 		m_parts.append(part);
 		onPcb.insert(part->id());
 	}
+	if (m_pcb->viewID() == ViewLayer::SchematicView) {
+		// such as ground and power symbols, which are only in this view
+		Q_FOREACH (QGraphicsItem * item, m_pcb->scene()->items()) {
+			auto * symbol = dynamic_cast<PaletteItem *>(item);
+			if (symbol == nullptr || symbol->itemType() != ModelPart::Symbol || symbol != symbol->layerKinChief() || !symbol->isEverVisible()) continue;
+			m_parts.append(symbol);
+		}
+	}
 	Q_FOREACH (ItemBase * part, CircuitText::parts(breadboard)) {
 		if (part->itemType() != ModelPart::Part || onPcb.contains(part->id())) continue;
 		const QString family = part->family().toLower();

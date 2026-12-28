@@ -37,6 +37,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextEdit>
+#include <QTreeWidget>
 #include <QTextStream>
 #include <QTimer>
 #include <QtTest/QSignalSpy>
@@ -114,7 +115,7 @@ static void press(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 	readings.clear();
 #ifdef Q_OS_WIN
 	const int code = (key == Qt::Key_Tab) ? VK_TAB : (key == Qt::Key_Escape) ? VK_ESCAPE : (key == Qt::Key_Return) ? VK_RETURN
-				   : (key == Qt::Key_Right) ? VK_RIGHT : (key == Qt::Key_Down) ? VK_DOWN : (key == Qt::Key_F6) ? VK_F6 : key;
+				   : (key == Qt::Key_Right) ? VK_RIGHT : (key == Qt::Key_Down) ? VK_DOWN : (key == Qt::Key_F6) ? VK_F6 : (key == Qt::Key_Delete) ? VK_DELETE : key;
 	BYTE before[256] {}, keys[256] {};
 	GetKeyboardState(before);
 	if (modifiers & Qt::ControlModifier) keys[VK_CONTROL] = keys[VK_LCONTROL] = 0x80;
@@ -122,7 +123,7 @@ static void press(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 	keys[code] = 0x80;
 	SetKeyboardState(keys);
 	const HWND window = HWND(tabs->window()->winId());
-	const bool arrow = code == VK_RIGHT || code == VK_DOWN;
+	const bool arrow = code == VK_RIGHT || code == VK_DOWN || code == VK_DELETE;
 	const LPARAM info = 1 | (LPARAM(MapVirtualKeyW(code, MAPVK_VK_TO_VSC)) << 16) | (arrow ? 1 << 24 : 0);
 	SendMessageW(window, WM_KEYDOWN, code, info);
 	keys[code] = 0;
@@ -224,7 +225,7 @@ static void testTabs()
 	const QStringList expected {
 		sketch + "Welcome tab selected. Recent sketches list. " + RecentName,
 		sketch + "Breadboard tab selected. " + hole,
-		sketch + "Schematic tab selected. Picture",
+		sketch + "Schematic tab selected. There are no parts in the schematic",
 		sketch + "PCB tab selected. Picture",
 		sketch + "Code tab selected. Editor"
 	};
@@ -301,6 +302,58 @@ static void testWelcome()
 	}
 }
 
+/** A 555 timer with a wire between two of its pins. */
+static void placeTimer()
+{
+	while (tabs->currentIndex() != 1) press(Qt::Key_Tab, Qt::ControlModifier);
+	goTo("E5");
+	pressAndThen(Qt::Key_P, Qt::NoModifier, []() {
+		QTest::keyClicks(QApplication::focusWidget(), "555 timer");
+		QTest::qWait(SearchTime);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+	});
+	press(Qt::Key_Return);
+	goTo("A5");
+	press(Qt::Key_W);
+	goTo("A7");
+	press(Qt::Key_W);
+}
+
+static QTreeWidget * openList(int tab)
+{
+	while (tabs->currentIndex() != tab) press(Qt::Key_Tab, Qt::ControlModifier);
+	return qobject_cast<QTreeWidget *>(QApplication::focusWidget());
+}
+
+static void testSchematic()
+{
+	QTreeWidget * list = openList(2);
+	check(list != nullptr, "the Schematic tab goes to a list");
+	if (list == nullptr) return;
+	check(readings.count() == 1 && readings.first().contains("Schematic tab selected. ") && readings.first().endsWith("555 Timer, 8 pins"), "the first part is read once, with the tab", readings.join(" / "));
+
+	press(Qt::Key_Right);
+	check(readings.isEmpty(), "opening a part does not read another line", readings.join(" / "));
+	press(Qt::Key_Down);
+	check(readings.count() == 1 && readings.first().startsWith("Ground: joined to ") && readings.first().endsWith("Output"), "a pin says what it is joined to", readings.join(" / "));
+	press(Qt::Key_Down);
+	check(readings.count() == 1 && readings.first().endsWith(": not connected"), "a pin says that it is not connected", readings.join(" / "));
+	QTest::keyClick(list, Qt::Key_Up);
+	press(Qt::Key_Return);
+	check(readings.count() == 1 && readings.first().contains(". Output: joined to "), "Enter goes to the other end, and says the part", readings.join(" / "));
+
+	const int before = list->topLevelItemCount();
+	press(Qt::Key_Delete);
+	QTest::qWait(Settle);
+	check(list->topLevelItemCount() == before, "Delete in the list deletes nothing");
+	QStringList around;
+	for (QAccessibleInterface * up = focused(QAccessible::queryAccessibleInterface(list))->parent(); up != nullptr && up->object() != tabs->window(); up = up->parent()) {
+		if (!up->text(QAccessible::Name).isEmpty()) around << up->text(QAccessible::Name);
+	}
+	check(around.isEmpty(), "nothing around the line has a name", around.join(" / "));
+}
+
 static void testCode()
 {
 	while (tabs->currentIndex() != 4) press(Qt::Key_Tab, Qt::ControlModifier);
@@ -356,6 +409,8 @@ static void run()
 	testTabs();
 	testReturn();
 	testWelcome();
+	placeTimer();
+	testSchematic();
 	testCode();
 	finish(failures == 0 ? 0 : 1);
 }

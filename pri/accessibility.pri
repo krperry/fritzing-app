@@ -21,6 +21,8 @@ src/accessibility/boardfiles.h \
 src/accessibility/breadboardgridmodel.h \
 src/accessibility/breadboardgridpanel.h \
 src/accessibility/breadboardlayout.h \
+src/accessibility/circuitlistpanel.h \
+src/accessibility/circuitrows.h \
 src/accessibility/circuittext.h \
 src/accessibility/circuittextdialog.h \
 src/accessibility/controlnames.h \
@@ -48,6 +50,8 @@ src/accessibility/boardfiles.cpp \
 src/accessibility/breadboardgridmodel.cpp \
 src/accessibility/breadboardgridpanel.cpp \
 src/accessibility/breadboardlayout.cpp \
+src/accessibility/circuitlistpanel.cpp \
+src/accessibility/circuitrows.cpp \
 src/accessibility/circuittext.cpp \
 src/accessibility/circuittextdialog.cpp \
 src/accessibility/controlnames.cpp \

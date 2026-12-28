@@ -684,6 +684,7 @@ protected:
 	void stepViewTab(int direction);
 	void focusCurrentView();
 	void nameArrival();
+	void focusPicture(class PCBSketchWidget * view);
 	void readReturn();
 	void focusStartingView();
 	void showEvent(QShowEvent * event) override;
@@ -751,6 +752,8 @@ protected:
 	QPointer<class BinManager> m_binManager;
 	QPointer<class BreadboardGridPanel> m_breadboardGridPanel;
 	QPointer<class FDockWidget> m_breadboardGridDock;
+	QPointer<class CircuitListPanel> m_circuitListPanel;
+	QPointer<class FDockWidget> m_circuitListDock;
 	QPointer<QWidget> m_tabWidget;
 	QPointer<ReferenceModel> m_referenceModel;
 	QPointer<class SketchModel> m_sketchModel;

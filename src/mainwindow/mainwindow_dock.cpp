@@ -38,6 +38,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include "dock/layerpalette.h"
 #include "accessibility/announce.h"
 #include "accessibility/breadboardgridpanel.h"
+#include "accessibility/circuitlistpanel.h"
 #include "accessibility/focusoutline.h"
 #include "accessibility/quietaccessible.h"
 #include "infoview/htmlinfoview.h"
@@ -103,6 +104,11 @@ void MainWindow::createDockWindows()
 		m_breadboardGridDock = makeDock(tr("Breadboard Grid", "dock widget title"), m_breadboardGridPanel, BreadboardGridMinHeight, BreadboardGridDefaultHeight, Qt::BottomDockWidgetArea);
 		QuietAccessible::makeQuiet(m_breadboardGridDock);
 		m_breadboardGridDock->hide();
+	}
+	if (m_circuitListPanel != nullptr) {
+		m_circuitListDock = makeDock(tr("Circuit List", "dock widget title"), m_circuitListPanel, BreadboardGridMinHeight, BreadboardGridDefaultHeight, Qt::BottomDockWidgetArea);
+		QuietAccessible::makeQuiet(m_circuitListDock);
+		m_circuitListDock->hide();
 	}
 
 	if (m_programView == nullptr) {
@@ -354,6 +360,10 @@ void MainWindow::initDock() {
 		QTimer::singleShot(InspectorDelay, this, [this, partName, fields]() { focusPartValue(partName, fields); });
 	});
 
+	m_circuitListPanel = new CircuitListPanel(m_breadboardGraphicsView, m_undoStack, this);
+	m_circuitListPanel->hide();
+	m_circuitListPanel->setView(m_schematicGraphicsView);
+
 	//DebugDialog::debug("after creating bins");
 	if (m_fileProgressDialog != nullptr) {
 		m_fileProgressDialog->setValue(89);
@@ -446,6 +456,7 @@ void MainWindow::focusArea(int direction) {
 	if (m_breadboardGridPanel != nullptr) {
 		add(tr("Breadboard grid"), m_breadboardGridPanel->gridWidget(), m_breadboardGridPanel);
 	}
+	if (m_circuitListPanel != nullptr) add(tr("Circuit list"), m_circuitListPanel->listWidget(), m_circuitListPanel);
 	if (m_binManager != nullptr && m_binManager->currentBin() != nullptr) {
 		add(tr("Parts"), dynamic_cast<QWidget *>(m_binManager->currentBin()->currentView()), m_binManager);
 	}
@@ -546,6 +557,9 @@ void MainWindow::nameArrival() {
 	if (focused == m_breadboardGridPanel->gridWidget()) {
 		m_breadboardGridPanel->setArrival(arrival);
 	}
+	else if (m_circuitListPanel != nullptr && focused == m_circuitListPanel->listWidget()) {
+		m_circuitListPanel->setArrival(arrival);
+	}
 	else if (focused == tabs->tabBar()) {
 		// screen readers say themselves that it is a tab, and selected
 		tabs->tabBar()->setAccessibleTabName(current, tr("%1. %2", "sketch name, view name").arg(sketch, view));
@@ -565,6 +579,23 @@ void MainWindow::nameArrival() {
 	}
 }
 
+/** Goes to the list of what is in the picture, if it is of use, or else to the picture. */
+void MainWindow::focusPicture(PCBSketchWidget * view) {
+	const bool listOpen = m_circuitListDock != nullptr && m_circuitListDock->isVisible();
+	if (m_circuitListDock == nullptr || (!listOpen && !Accessibility::screenReaderRunning())) {
+		view->setFocus(Qt::ShortcutFocusReason);
+		return;
+	}
+	m_circuitListPanel->setView(view);
+	// in the same place as the grid, so that the picture keeps its room
+	if (m_breadboardGridDock != nullptr && !m_circuitListDock->isFloating() && !m_breadboardGridDock->isFloating()
+		&& !tabifiedDockWidgets(m_breadboardGridDock).contains(m_circuitListDock)) tabifyDockWidget(m_breadboardGridDock, m_circuitListDock);
+	m_circuitListDock->show();
+	m_circuitListDock->raise();
+	if (m_circuitListDock->isFloating()) m_circuitListDock->activateWindow();
+	m_circuitListPanel->focusList();
+}
+
 void MainWindow::focusCurrentView() {
 	auto * tabs = qobject_cast<QTabWidget *>(m_tabWidget);
 	QWidget * page = currentTabWidget();
@@ -577,7 +608,7 @@ void MainWindow::focusCurrentView() {
 		return;
 	}
 	if (page == m_schematicWidget) {
-		m_schematicGraphicsView->setFocus(Qt::ShortcutFocusReason);
+		focusPicture(m_schematicGraphicsView);
 		return;
 	}
 	if (page == m_pcbWidget) {

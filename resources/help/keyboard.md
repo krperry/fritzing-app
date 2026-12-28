@@ -29,6 +29,21 @@ In this window, choose a topic and press Enter or Tab to read it.
 - **F1:** this help.
 - **Shift+F1:** the tutorial.
 
+# The Schematic view
+
+The schematic is a drawing of what is joined to what. The Circuit List gives
+the same as text. With a screen reader, Ctrl+Tab to the Schematic view opens
+it. You can also open it from the Window menu.
+
+- **Up and Down:** next line. Each part is a line, and so is Connections.
+- **Right and Left:** open and close a part, to read its pins. Each pin says
+  what it is joined to.
+- **Enter on a pin:** go to the next pin that is joined to it. Press it again
+  to go on around the connection.
+- **Letters:** go to a line that starts with them, such as R2.
+
+The list cannot change the circuit. Use the Breadboard Grid for that.
+
 # How the breadboard is laid out
 
 The usual breadboard has columns 1 to 63 and rows A to J.

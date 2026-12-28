@@ -96,7 +96,7 @@ void Accessibility::ensureControlName(QWidget * control)
 {
 	auto * button = qobject_cast<QAbstractButton *>(control);
 	if (button == nullptr && !isField(control)) return;
-	if (!control->accessibleName().isEmpty()) return;
+	if (!control->accessibleName().isEmpty() || control->property("noNameForScreenReaders").toBool()) return;
 
 	QString name;
 	if (button != nullptr) {
