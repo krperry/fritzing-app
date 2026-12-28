@@ -75,6 +75,7 @@ static void check(bool good, const QString & what, const QString & detail = QStr
 static void checkItsList(const QString & where)
 {
 	QAccessibleInterface * item = focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget()));
+	if (item == nullptr) return;
 	if (item->role() != QAccessible::ListItem && item->role() != QAccessible::TreeItem) return;
 	QAccessibleSelectionInterface * list = (item->parent() != nullptr) ? item->parent()->selectionInterface() : nullptr;
 	check(list != nullptr && list->selectedItems().contains(item), "the item knows its list in " + where);
@@ -102,9 +103,30 @@ static void listen(QAccessibleEvent * event)
 	}
 }
 
+/** For a failure: nothing is read if another window took the focus. */
+static QString whoHasTheFocus()
+{
+	QWidget * widget = QApplication::focusWidget();
+	QString result = "focus: " + (widget != nullptr ? QString(widget->metaObject()->className()) : QString("nowhere"));
+	result += QApplication::activeWindow() != nullptr ? ", Fritzing is active" : ", Fritzing is not active";
+#ifdef Q_OS_WIN
+	const HWND front = GetForegroundWindow();
+	wchar_t name[200] {}, title[200] {};
+	DWORD process = 0;
+	if (front != nullptr) {
+		GetClassNameW(front, name, 200);
+		GetWindowTextW(front, title, 200);
+		GetWindowThreadProcessId(front, &process);
+	}
+	result += QString(", in front: %1 [%2] %3").arg(QString::fromWCharArray(name), QString::fromWCharArray(title), process == GetCurrentProcessId() ? "ours" : "not ours");
+#endif
+	return result;
+}
+
 static void check(bool good, const QString & what, const QString & detail)
 {
 	out << (good ? "ok      " : "FAILED  ") << what << (good || detail.isEmpty() ? "" : "\n        got: " + detail) << "\n";
+	if (!good) out << "        " << whoHasTheFocus() << "\n";
 	out.flush();
 	if (!good) failures++;
 }
@@ -303,7 +325,8 @@ static void testTabs()
 
 static QAccessible::Id focusedId()
 {
-	return QAccessible::uniqueId(focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget())));
+	QAccessibleInterface * item = focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget()));
+	return (item != nullptr) ? QAccessible::uniqueId(item) : 0;
 }
 
 /** Goes to another program and back. */
@@ -320,7 +343,7 @@ static void leaveAndReturn()
 	QTest::qWait(2 * Settle);
 	DestroyWindow(other);
 	// JAWS does not read an item that it was on already
-	check(focusedId() != before, "coming back is a new place for the screen reader");
+	check(focusedId() != 0 && focusedId() != before, "coming back is a new place for the screen reader");
 #endif
 }
 
