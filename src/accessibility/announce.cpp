@@ -82,6 +82,12 @@ void Accessibility::untilFocusLeaves(QWidget * widget, const std::function<void(
 	new FocusWatcher(widget, undo);
 }
 
+void Accessibility::makeNew(QWidget * widget)
+{
+	if (widget == nullptr) return;
+	if (QAccessibleInterface * old = QAccessible::queryAccessibleInterface(widget)) QAccessible::deleteAccessibleInterface(QAccessible::uniqueId(old));
+}
+
 void Accessibility::readAs(QWidget * widget, const QString & name)
 {
 	untilFocusLeaves(widget, []() { });		// ends an earlier name first

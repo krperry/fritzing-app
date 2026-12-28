@@ -654,7 +654,11 @@ void MainWindow::readReturn() {
 	// Qt tells about the focus right away, before a screen reader listens to
 	// this window. Tell it a moment later instead, as after Ctrl+Tab.
 	auto quiet = std::make_shared<Accessibility::QuietFocusMove>();
-	QTimer::singleShot(ReturnDelay, this, [this, quiet]() { if (isActiveWindow()) nameArrival(); });
+	QTimer::singleShot(ReturnDelay, this, [this, quiet]() {
+		if (!isActiveWindow()) return;
+		Accessibility::makeNew(QApplication::focusWidget());
+		nameArrival();
+	});
 }
 
 void MainWindow::showEvent(QShowEvent * event) {

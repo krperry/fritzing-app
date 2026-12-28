@@ -479,7 +479,11 @@ bool WelcomeView::eventFilter(QObject * object, QEvent * event)
 		// start on an item; the coming focus change reads it
 		Accessibility::QuietFocusMove quiet;
 		quiet.cancel();
-		list->setCurrentRow(0);
+		int row = 0;
+		for (int i = 0; list == m_recentListWidget && i < list->count(); i++) {
+			if (!m_lastRecent.isEmpty() && list->item(i)->data(RefRole).toString() == m_lastRecent) row = i;
+		}
+		list->setCurrentRow(row);
 	}
 	if (list != nullptr && event->type() == QEvent::KeyPress && list->currentItem() != nullptr) {
 		const int key = static_cast<QKeyEvent *>(event)->key();
@@ -494,7 +498,7 @@ bool WelcomeView::eventFilter(QObject * object, QEvent * event)
 
 void WelcomeView::focusRecent()
 {
-	if (m_recentListWidget->count() > 0) m_recentListWidget->setCurrentRow(0);
+	// starts on the first sketch, and later on the one that was left
 	m_recentListWidget->setFocus(Qt::ShortcutFocusReason);
 }
 
@@ -826,6 +830,8 @@ void WelcomeView::updateRecent() {
 
 	QSettings settings;
 	auto files = settings.value("recentFileList").toStringList();
+	// this also happens each time the page is shown
+	if (m_recentListWidget->currentItem() != nullptr) m_lastRecent = m_recentListWidget->currentItem()->data(RefRole).toString();
 	m_recentListWidget->clear();
 	int listWidgetWidth = m_recentListWidget->width();
 

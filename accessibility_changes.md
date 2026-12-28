@@ -166,8 +166,8 @@ recent sketch is no longer a Tab stop.
   Ctrl+Tab, the Breadboard Grid opens and the keyboard moves into it.
 - Ctrl+Tab and Ctrl+Shift+Tab speak once, about the place you land on. In the
   Breadboard view that is the sketch name, the tab, the hole and what is in
-  it. In the Welcome view it is the newest recent sketch. The Code view
-  says that this is the editor.
+  it. In the Welcome view it is a recent sketch: the newest one, or
+  later the one you were on. The Code view says that this is the editor.
 - Going to the Schematic or PCB view with Ctrl+Tab opens the Circuit List and
   puts the keyboard in it.
 - The window title no longer has the name of the view, such as

@@ -34,11 +34,24 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTabBar>
 
 static const char * Quiet = "quietForScreenReaders";
-static const char * Entered = "justEntered";
+static const char * EnteredRow = "enteredRow";		// 1 is the first
 
 namespace {
 
 /** One hole, or a heading if the row or the column is -1. */
+/**
+ * What is selected in a list or grid. An item asks for this to say which list
+ * it is in. NVDA reads nothing at all if there is no answer.
+ */
+class SelectionAccessible : public QAccessibleSelectionInterface
+{
+public:
+	int selectedItemCount() const override { return int(selectedItems().count()); }
+	bool selectAll() override { return false; }
+	bool unselect(QAccessibleInterface *) override { return false; }
+	bool clear() override { return false; }
+};
+
 class HoleAccessible : public QAccessibleInterface
 {
 public:
@@ -102,7 +115,7 @@ private:
 	int m_column;
 };
 
-class GridViewAccessible : public QAccessibleWidget
+class GridViewAccessible : public QAccessibleWidget, public SelectionAccessible
 {
 public:
 	explicit GridViewAccessible(QTableView * view) : QAccessibleWidget(view, QAccessible::Pane) { }
@@ -148,6 +161,28 @@ public:
 	{
 		const QModelIndex index = view()->currentIndex();
 		return (view()->hasFocus() && index.isValid()) ? hole(index.row(), index.column()) : nullptr;
+	}
+
+	void * interface_cast(QAccessible::InterfaceType type) override
+	{
+		if (type == QAccessible::SelectionInterface) return static_cast<QAccessibleSelectionInterface *>(this);
+		return QAccessibleWidget::interface_cast(type);
+	}
+
+	QList<QAccessibleInterface *> selectedItems() const override
+	{
+		QList<QAccessibleInterface *> result;
+		if (view()->selectionModel() == nullptr) return result;
+		Q_FOREACH (const QModelIndex & index, view()->selectionModel()->selectedIndexes()) result << hole(index.row(), index.column());
+		return result;
+	}
+
+	bool select(QAccessibleInterface * item) override
+	{
+		const auto * cell = dynamic_cast<const HoleAccessible *>(item);
+		if (cell == nullptr || !cell->isValid() || cell->row() < 0 || cell->column() < 0) return false;
+		view()->setCurrentIndex(view()->model()->index(cell->row(), cell->column()));
+		return true;
 	}
 
 private:
@@ -311,7 +346,7 @@ public:
 		if (type != QAccessible::Name) return QString();
 		QString name = item->data(Qt::AccessibleTextRole).toString();
 		if (name.isEmpty()) name = item->text();
-		if (m_row != m_list->currentRow() || !m_list->property(Entered).toBool()) return name;
+		if (m_row + 1 != m_list->property(EnteredRow).toInt()) return name;
 		return QObject::tr("%1 list. %2", "name of a list, its current item").arg(m_list->accessibleName(), name);
 	}
 
@@ -342,7 +377,7 @@ private:
 	int m_row;
 };
 
-class ListAccessible : public QAccessibleWidget
+class ListAccessible : public QAccessibleWidget, public SelectionAccessible
 {
 public:
 	explicit ListAccessible(QListWidget * list) : QAccessibleWidget(list, QAccessible::Pane) { }
@@ -376,13 +411,34 @@ public:
 	}
 	QAccessibleInterface * focusChild() const override { return list()->hasFocus() ? child(list()->currentRow()) : nullptr; }
 
+	void * interface_cast(QAccessible::InterfaceType type) override
+	{
+		if (type == QAccessible::SelectionInterface) return static_cast<QAccessibleSelectionInterface *>(this);
+		return QAccessibleWidget::interface_cast(type);
+	}
+
+	QList<QAccessibleInterface *> selectedItems() const override
+	{
+		QList<QAccessibleInterface *> result;
+		Q_FOREACH (const QListWidgetItem * item, list()->selectedItems()) result << child(list()->row(item));
+		return result;
+	}
+
+	bool select(QAccessibleInterface * item) override
+	{
+		const int row = indexOfChild(item);
+		if (row < 0 || row >= list()->count()) return false;
+		list()->setCurrentRow(row);
+		return true;
+	}
+
 private:
 	QListWidget * list() const { return static_cast<QListWidget *>(widget()); }
 
 	mutable QHash<int, QAccessible::Id> m_items;
 };
 
-/** Remembers whether the focus has just come to a list. */
+/** Remembers the item that the focus came to, until it goes to another. */
 class ListWatcher : public QObject
 {
 public:
@@ -390,8 +446,8 @@ public:
 
 	bool eventFilter(QObject * object, QEvent * event) override
 	{
-		if (event->type() == QEvent::FocusIn) object->setProperty(Entered, true);
-		if (event->type() == QEvent::FocusOut) object->setProperty(Entered, false);
+		if (event->type() == QEvent::FocusIn) object->setProperty(EnteredRow, static_cast<QListWidget *>(object)->currentRow() + 1);
+		if (event->type() == QEvent::FocusOut) object->setProperty(EnteredRow, 0);
 		return QObject::eventFilter(object, event);
 	}
 };
@@ -482,8 +538,7 @@ void QuietAccessible::makeQuiet(QListWidget * list)
 {
 	mark(list);
 	list->installEventFilter(new ListWatcher(list));
-	// selecting comes before the current item is told to the screen reader
-	QObject::connect(list->selectionModel(), &QItemSelectionModel::currentChanged, list, [list]() { list->setProperty(Entered, false); });
+	QObject::connect(list->selectionModel(), &QItemSelectionModel::currentChanged, list, [list]() { list->setProperty(EnteredRow, 0); });
 }
 
 void QuietAccessible::makeButton(QLabel * link, const QString & name)

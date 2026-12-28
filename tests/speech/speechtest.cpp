@@ -67,6 +67,17 @@ static QAccessibleInterface * focused(QAccessibleInterface * item)
 	return (child != nullptr) ? child : item;
 }
 
+static void check(bool good, const QString & what, const QString & detail = QString());
+
+/** NVDA asks each item which list it is in, and reads nothing if there is no answer. */
+static void checkItsList(const QString & where)
+{
+	QAccessibleInterface * item = focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget()));
+	if (item->role() != QAccessible::ListItem && item->role() != QAccessible::TreeItem) return;
+	QAccessibleSelectionInterface * list = (item->parent() != nullptr) ? item->parent()->selectionInterface() : nullptr;
+	check(list != nullptr && list->selectedItems().contains(item), "the item knows its list in " + where);
+}
+
 static void listen(QAccessibleEvent * event)
 {
 	switch (event->type()) {
@@ -89,7 +100,7 @@ static void listen(QAccessibleEvent * event)
 	}
 }
 
-static void check(bool good, const QString & what, const QString & detail = QString())
+static void check(bool good, const QString & what, const QString & detail)
 {
 	out << (good ? "ok      " : "FAILED  ") << what << (good || detail.isEmpty() ? "" : "\n        got: " + detail) << "\n";
 	out.flush();
@@ -237,6 +248,7 @@ static void testTabs()
 			press(Qt::Key_Tab, direction > 0 ? Qt::ControlModifier : Qt::ControlModifier | Qt::ShiftModifier);
 			const int now = tabs->currentIndex();
 			checkReadings({expected.value(now)}, QString("%1 to %2").arg(direction > 0 ? "Ctrl+Tab" : "Ctrl+Shift+Tab", tabs->tabText(now).trimmed()));
+			if (direction > 0) checkItsList(tabs->tabText(now).trimmed());
 			// a title that changes is read again
 			check(tabs->window()->windowTitle() == title, "the window title stays the same", tabs->window()->windowTitle());
 		}
@@ -248,21 +260,44 @@ static void testTabs()
 	check(bar->text(QAccessible::Name).isEmpty(), "the tab bar does not repeat the tab", bar->text(QAccessible::Name));
 }
 
-static void testReturn()
+static QAccessible::Id focusedId()
+{
+	return QAccessible::uniqueId(focused(QAccessible::queryAccessibleInterface(QApplication::focusWidget())));
+}
+
+/** Goes to another program and back. */
+static void leaveAndReturn()
 {
 #ifdef Q_OS_WIN
-	{
-		const HWND other = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 100, 100, nullptr, nullptr, nullptr, nullptr);
-		SetForegroundWindow(other);
-		QTest::qWait(Settle);
-		check(QGuiApplication::applicationState() != Qt::ApplicationActive, "another program is used");
-		readings.clear();
-		SetForegroundWindow(HWND(tabs->window()->winId()));
-		QTest::qWait(2 * Settle);
-		DestroyWindow(other);
-	}
-	checkReadings({"Untitled Sketch. Breadboard tab selected. E5, empty"}, "coming back from another program reads the place once");
+	const QAccessible::Id before = focusedId();
+	const HWND other = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 100, 100, nullptr, nullptr, nullptr, nullptr);
+	SetForegroundWindow(other);
+	QTest::qWait(Settle);
+	check(QGuiApplication::applicationState() != Qt::ApplicationActive, "another program is used");
+	readings.clear();
+	SetForegroundWindow(HWND(tabs->window()->winId()));
+	QTest::qWait(2 * Settle);
+	DestroyWindow(other);
+	// JAWS does not read an item that it was on already
+	check(focusedId() != before, "coming back is a new place for the screen reader");
 #endif
+}
+
+static void testReturn()
+{
+	const QStringList expected {
+		"Welcome tab selected. Recent sketches list. " + RecentName,
+		"Breadboard tab selected. E5, empty",
+		"Schematic tab selected. There are no parts in the schematic",
+		"PCB tab selected. To check, 1",
+		"Code tab selected. Editor"
+	};
+	for (int i = 0; i < tabs->count(); i++) {
+		const int now = tabs->currentIndex();
+		leaveAndReturn();
+		checkReadings({"Untitled Sketch. " + expected.value(now)}, "coming back from another program reads the place once in " + tabs->tabText(now).trimmed());
+		press(Qt::Key_Tab, Qt::ControlModifier);
+	}
 }
 
 static void testWelcome()
@@ -279,6 +314,17 @@ static void testWelcome()
 	if (!opened.isValid()) return;
 	press(Qt::Key_Return);
 	check(opened.count() == 1 && opened.first().first().toString().endsWith(RecentName), "Enter opens a recent sketch");
+
+	press(Qt::Key_Down);
+	checkReadings({"second.fzz"}, "Down reads only the second sketch");
+	press(Qt::Key_Down);
+	checkReadings({"third.fzz"}, "Down reads only the third sketch");
+	press(Qt::Key_Tab, Qt::ControlModifier);
+	press(Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
+	checkReadings({"Untitled Sketch. Welcome tab selected. Recent sketches list. third.fzz"}, "the Welcome page keeps the place in the list");
+
+	leaveAndReturn();
+	checkReadings({"Untitled Sketch. Welcome tab selected. Recent sketches list. third.fzz"}, "coming back keeps the place in the list");
 
 	QStringList reached;
 	bool named = true;
@@ -536,7 +582,13 @@ int main(int argc, char ** argv)
 	QFile recent(settings.filePath(RecentName));
 	recent.open(QIODevice::WriteOnly);
 	recent.close();
-	QSettings().setValue("recentFileList", QStringList(recent.fileName()));
+	QStringList files { recent.fileName() };
+	Q_FOREACH (const QString & name, QStringList({"second.fzz", "third.fzz"})) {
+		QFile file(settings.filePath(name));
+		file.open(QIODevice::WriteOnly);
+		files << file.fileName();
+	}
+	QSettings().setValue("recentFileList", files);
 	if (app->startup() != 0) return 2;
 	QTimer::singleShot(StartTime, run);
 	return app->exec();

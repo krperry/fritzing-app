@@ -186,6 +186,7 @@ protected:
 	QWidget * m_projectsUberFrame = nullptr;
 	QLabel * m_tip = nullptr;
 	QListWidget * m_recentListWidget = nullptr;
+	QString m_lastRecent;		// the sketch that was current before the list was made again
 	QWidget * m_fabUberFrame = nullptr;
 	QWidget * m_shopUberFrame = nullptr;
 	QLabel * m_projectsLabel = nullptr;

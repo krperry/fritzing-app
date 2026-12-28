@@ -58,6 +58,12 @@ inline void announce(QWidget * source, const QString & message)
 }
 
 /**
+ * Screen readers skip a focus change to the item they were on already. This
+ * gives the widget and its items to them as new ones, so that they are read.
+ */
+void makeNew(QWidget * widget);
+
+/**
  * While one of these exists, the screen reader is not told about focus and
  * selection changes. At the end it is told once, about the control that has
  * the focus then. Use it around code that moves the focus in several steps,
