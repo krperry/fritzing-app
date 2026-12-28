@@ -20,6 +20,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "arrangedialog.h"
 
+#include "announce.h"
+
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -88,6 +90,7 @@ ArrangeDialog::ArrangeDialog(const QString & title, const QString & text, const 
 	layout->addWidget(buttons);
 
 	m_smallest->setChecked(true);
+	Accessibility::readOnlyFocus(this);
 	m_smallest->setAccessibleDescription(text);		// the focus starts here, so the question is read
 	m_smallest->setFocus();
 }

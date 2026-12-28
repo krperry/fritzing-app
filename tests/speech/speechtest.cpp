@@ -37,6 +37,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTabWidget>
 #include <QDockWidget>
 #include <QGraphicsView>
+#include <QMainWindow>
+#include <QMenuBar>
 #include <QTemporaryDir>
 #include <QTextEdit>
 #include <QTreeWidget>
@@ -231,6 +233,26 @@ static void testGrid()
 	press(Qt::Key_Escape);
 }
 
+/** F6 goes around the window. Each area is read once. */
+static void testAreas()
+{
+	while (tabs->currentIndex() != 1) press(Qt::Key_Tab, Qt::ControlModifier);
+	QWidget * start = QApplication::focusWidget();
+	int areas = 0;
+	do {
+		press(Qt::Key_F6);
+		areas++;
+		const QString name = QApplication::focusWidget()->accessibleName();
+		check(readings.count() == 1, "F6 reads one thing: " + (name.isEmpty() ? QString("a tab") : name), readings.join(" / "));
+	} while (QApplication::focusWidget() != start && areas < 10);
+	check(QApplication::focusWidget() == start && areas >= 4, "F6 comes around again");
+
+	QAccessibleInterface * bar = QAccessible::queryAccessibleInterface(tabs->tabBar());
+	QAccessibleSelectionInterface * selection = bar->selectionInterface();
+	check(selection != nullptr && selection->selectedItemCount() == 1 && selection->isSelected(bar->child(tabs->currentIndex())),
+		"the tab is selected, also when the focus is elsewhere");
+}
+
 static void testTabs()
 {
 	const QString sketch = "Untitled Sketch. ";
@@ -255,7 +277,7 @@ static void testTabs()
 	}
 	press(Qt::Key_F6);
 	press(Qt::Key_F6, Qt::ShiftModifier);
-	check(readings.value(0) == hole, "the tab and sketch are not read again later", readings.join(" / "));
+	check(readings.count() == 1 && !readings.value(0).contains("tab selected"), "the tab and sketch are not read again later", readings.join(" / "));
 	QAccessibleInterface * bar = QAccessible::queryAccessibleInterface(tabs->tabBar());
 	check(bar->text(QAccessible::Name).isEmpty(), "the tab bar does not repeat the tab", bar->text(QAccessible::Name));
 }
@@ -420,6 +442,69 @@ static void testPcb()
 	check(readings.count() == 1 && readings.first().contains("Schematic tab selected. Output: joined to "), "the schematic keeps its place", readings.join(" / "));
 }
 
+/** Opens a menu with the keyboard, and goes to a command in it. */
+static QMenu * openMenu(const QString & command)
+{
+	auto * window = qobject_cast<QMainWindow *>(tabs->window());
+	QTest::keyClick(QApplication::focusWidget(), Qt::Key_Alt);
+	check(QApplication::focusWidget() == window->menuBar(), "Alt goes to the menus");
+	Q_FOREACH (QAction * top, window->menuBar()->actions()) {
+		if (top->menu() == nullptr || !top->isVisible()) continue;		// the views have their own Routing menus
+		Q_FOREACH (QAction * action, top->menu()->actions()) {
+			if (!action->text().remove('&').startsWith(command)) continue;
+			window->menuBar()->setActiveAction(top);
+			top->menu()->setActiveAction(action);
+			QTest::qWait(Settle);
+			return top->menu();
+		}
+	}
+	return nullptr;
+}
+
+static void testMenu()
+{
+	while (tabs->currentIndex() != 1) press(Qt::Key_Tab, Qt::ControlModifier);
+	QWidget * before = QApplication::focusWidget();
+
+	QMenu * menu = openMenu("Make a Part");
+	check(menu != nullptr && menu->isVisible(), "the menu is open");
+	if (menu == nullptr) return;
+	QStringList opened;
+	bool inDialog = false;
+	QTimer::singleShot(2 * Settle, [&opened, &inDialog]() {
+		opened = readings;
+		QWidget * dialog = QApplication::activeModalWidget();
+		inDialog = dialog != nullptr && dialog->isAncestorOf(QApplication::focusWidget());
+		check(dialog != nullptr && !dialog->accessibleDescription().isEmpty(), "NVDA does not collect the text of the dialog");
+		if (dialog != nullptr) QTest::keyClick(dialog, Qt::Key_Escape);
+	});
+	readings.clear();
+	QTest::keyClick(menu, Qt::Key_Return);
+	QTest::qWait(3 * Settle);
+	check(inDialog && opened.count() == 1 && opened.first().startsWith("Name"), "a dialog from a menu reads only the dialog", opened.join(" / "));
+
+	for (const QString & command : {QString("Arrange Parts"), QString("PCB Report"), QString("Make a Part")}) {
+		menu = openMenu(command);
+		if (menu == nullptr) continue;
+		readings.clear();
+		QTimer::singleShot(2 * Settle, []() {
+			if (QWidget * dialog = QApplication::activeModalWidget()) QTest::keyClick(dialog, Qt::Key_Escape);
+		});
+		QTest::keyClick(menu, Qt::Key_Return);
+		QTest::qWait(3 * Settle);
+		QWidget * after = QApplication::focusWidget();
+		check(after == before, "the keyboard goes back after " + command, after != nullptr ? after->metaObject()->className() : "nowhere");
+		if (after != before) before->setFocus();
+	}
+
+	menu = openMenu("Make a Part");
+	readings.clear();
+	QTest::keyClick(menu, Qt::Key_Escape);
+	if (QApplication::focusWidget() == qobject_cast<QMainWindow *>(tabs->window())->menuBar()) QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+	QTest::qWait(2 * Settle);
+	check(QApplication::focusWidget() == before && !readings.isEmpty() && readings.last().contains("A7"), "leaving the menus reads the hole", readings.join(" / "));
+}
+
 static void testCode()
 {
 	while (tabs->currentIndex() != 4) press(Qt::Key_Tab, Qt::ControlModifier);
@@ -495,11 +580,13 @@ static void run()
 	}
 	testGrid();
 	testTabs();
+	testAreas();
 	testReturn();
 	testWelcome();
 	placeTimer();
 	testSchematic();
 	testPcb();
+	testMenu();
 	testCode();
 	finish(failures == 0 ? 0 : 1);
 }

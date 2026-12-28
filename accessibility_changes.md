@@ -174,6 +174,13 @@ recent sketch is no longer a Tab stop.
   "[Breadboard View]", because it was read again each time it changed.
 - Coming back to Fritzing from another program reads the sketch name, the tab
   and the control that has the keyboard, as after Ctrl+Tab.
+- Choosing a command in a menu that opens a dialog reads only the dialog, not
+  the control behind it first.
+- NVDA no longer reads all the text of a report, the help, Make a Part,
+  Arrange Parts, Readings Over Time or Preferences when it opens. It reads
+  the title and the control that has the keyboard.
+- F6 reads each area once, with its name. The tabs of the parts bin are read
+  once too.
 - Lists on the Welcome page and in Choose a Part have their name read once,
   with the first item, not twice.
 - Coming back to the Breadboard Grid, such as after Escape in the part search

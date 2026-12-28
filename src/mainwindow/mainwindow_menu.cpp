@@ -1256,7 +1256,7 @@ void MainWindow::createViewMenuActions(bool showWelcome) {
 	m_showBreadboardGridAct = new QAction(tr("Explore Breadboard &Grid"), this);
 	m_showBreadboardGridAct->setShortcut(tr("Shift+Ctrl+B"));
 	m_showBreadboardGridAct->setStatusTip(tr("Explore the breadboard hole by hole with the keyboard"));
-	connect(m_showBreadboardGridAct, SIGNAL(triggered()), this, SLOT(showBreadboardGrid()));
+	connect(m_showBreadboardGridAct, SIGNAL(triggered()), this, SLOT(exploreBreadboardGrid()));
 
 	m_nextAreaAct = new QAction(tr("Next Area"), this);
 	m_nextAreaAct->setShortcut(tr("F6"));

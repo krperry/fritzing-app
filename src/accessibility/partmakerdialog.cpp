@@ -20,6 +20,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "partmakerdialog.h"
 
+#include "announce.h"
+
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -34,6 +36,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 PartMakerDialog::PartMakerDialog(QWidget * parent) : QDialog(parent)
 {
 	setWindowTitle(tr("Make a Part"));
+	Accessibility::readOnlyFocus(this);
 	resize(640, 720);
 	auto * layout = new QVBoxLayout(this);
 	auto * form = new QFormLayout;

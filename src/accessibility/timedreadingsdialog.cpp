@@ -104,6 +104,7 @@ TimedReadingsDialog::TimedReadingsDialog(const TimedReadings & readings, int ste
 	: QDialog(parent), m_readings(readings), m_fileName(fileName)
 {
 	setWindowTitle(tr("Readings Over Time"));
+	Accessibility::readOnlyFocus(this);
 	resize(680, 560);
 	auto * layout = new QVBoxLayout(this);
 

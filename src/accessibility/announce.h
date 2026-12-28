@@ -22,6 +22,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #define ANNOUNCE_H
 
 #include <QAccessible>
+#include <QDialog>
 #include <QList>
 #include <QPair>
 #include <QPointer>
@@ -56,6 +57,12 @@ inline void announce(QWidget * source, const QString & message)
 	Q_UNUSED(message);
 #endif
 }
+
+/**
+ * Keeps NVDA from reading all the text in a dialog when it opens: the labels
+ * of all the fields, or a whole report. The control with the focus says enough.
+ */
+void readOnlyFocus(QDialog * dialog);
 
 /**
  * Screen readers skip a focus change to the item they were on already. This

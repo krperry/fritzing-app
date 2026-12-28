@@ -20,6 +20,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "circuittextdialog.h"
 
+#include "announce.h"
+
 #include "utils/folderutils.h"
 
 #include <QDialogButtonBox>
@@ -36,6 +38,7 @@ CircuitTextDialog::CircuitTextDialog(const QString & title, const QString & file
 	: QDialog(parent), m_fileName(fileName)
 {
 	setWindowTitle(title);
+	Accessibility::readOnlyFocus(this);
 	resize(640, 520);
 	auto * layout = new QVBoxLayout(this);
 

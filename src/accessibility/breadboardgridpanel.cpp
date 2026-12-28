@@ -56,6 +56,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSet>
 #include <QSettings>
 #include <QTransform>
+#include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 
@@ -228,7 +229,7 @@ void BreadboardGridView::setArrival(const QString & arrival)
 {
 	const bool hasHole = grid() != nullptr && currentIndex().isValid();
 	// without a breadboard there is no hole to read, only the table itself
-	setAccessibleName((arrival.isEmpty() || hasHole) ? tr("Breadboard grid") : arrival);
+	setAccessibleName((arrival.isEmpty() || hasHole) ? tr("Breadboard grid") : tr("%1. This sketch has no breadboard", "sketch and view name").arg(arrival));
 	if (grid() == nullptr) return;
 	grid()->setReading(QString());
 	grid()->setArrival(arrival);
@@ -526,9 +527,11 @@ void BreadboardGridPanel::focusGrid()
 {
 	refresh();
 	m_view->setFocus(Qt::OtherFocusReason);
-	if (m_model->rowCount() == 0) {
-		showMessage(tr("This sketch has no breadboard"));
-	}
+}
+
+void BreadboardGridPanel::sayIfEmpty()
+{
+	if (m_model->rowCount() == 0) showMessage(tr("This sketch has no breadboard"));
 }
 
 void BreadboardGridPanel::showEvent(QShowEvent * event)
@@ -1803,6 +1806,10 @@ void BreadboardGridPanel::undoIndexChanged(int index)
 
 bool BreadboardGridPanel::eventFilter(QObject * object, QEvent * event)
 {
+	if (object == m_parts && event->type() == QEvent::FocusIn && m_parts->currentItem() == nullptr) {
+		// Qt would go to the first part without selecting it, and it would be read as not selected
+		m_parts->setCurrentItem(m_parts->topLevelItem(0));
+	}
 	if (object == m_parts && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
 		auto * keyEvent = static_cast<QKeyEvent *>(event);
 		const bool isDelete = keyEvent->key() == Qt::Key_Delete || keyEvent->key() == Qt::Key_Backspace;

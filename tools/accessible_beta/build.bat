@@ -15,7 +15,7 @@ copy /y "%DEPS%\quazip-6.8.3-1.4intuisphere\bin\quazip1-qt6.dll" "%OUT%" >nul ||
 copy /y "%DEPS%\ngspice-42\dll-vs\*.dll" "%OUT%" >nul || goto fail
 xcopy /q /y /e /i "%DEPS%\ngspice-42\lib\ngspice" "%OUT%\ngspice" >nul || goto fail
 
-call :make build-speech CONFIG+=speechtest || goto fail
+call :make build-speech "CONFIG+=speechtest" || goto fail
 copy /y "%QT%\bin\Qt6Test.dll" "%OUT%" >nul || goto fail
 echo BUILD OK
 exit /b 0

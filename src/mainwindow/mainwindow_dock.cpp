@@ -88,9 +88,10 @@ void MainWindow::createDockWindows()
 	widget->setMinimumHeight(0);
 	widget->setMaximumHeight(0);
 
-	makeDock(BinManager::Title, m_binManager, PartsBinMinHeight, PartsBinHeightDefault/*, Qt::LeftDockWidgetArea*/);
+	QuietAccessible::makeQuiet(makeDock(BinManager::Title, m_binManager, PartsBinMinHeight, PartsBinHeightDefault/*, Qt::LeftDockWidgetArea*/));
+	Q_FOREACH (QTabBar * bar, m_binManager->findChildren<QTabBar *>()) QuietAccessible::makeQuiet(bar);
 
-	makeDock(tr("Inspector", "dock widget title"), m_infoView, InfoViewMinHeight, InfoViewHeightDefault);
+	QuietAccessible::makeQuiet(makeDock(tr("Inspector", "dock widget title"), m_infoView, InfoViewMinHeight, InfoViewHeightDefault));
 
 	makeDock(tr("Undo History", "dock widget title"), m_undoView, UndoHistoryMinHeight, UndoHistoryDefaultHeight)->hide();
 	m_undoView->setMinimumSize(DockMinWidth, UndoHistoryMinHeight);
@@ -398,6 +399,12 @@ void MainWindow::showBreadboardGrid() {
 	m_breadboardGridPanel->focusGrid();
 }
 
+/** The user asked for the grid. */
+void MainWindow::exploreBreadboardGrid() {
+	showBreadboardGrid();
+	if (m_breadboardGridPanel != nullptr) m_breadboardGridPanel->sayIfEmpty();
+}
+
 void MainWindow::focusPartValue(const QString & partName, const QStringList & mainFields, int retries) {
 	if (m_infoView == nullptr) return;
 	for (QWidget * parent = m_infoView; parent != nullptr; parent = parent->parentWidget()) {
@@ -456,6 +463,12 @@ void MainWindow::focusPreviousArea() {
 	focusArea(-1);
 }
 
+static QString nameToRead(QWidget * widget) {
+	if (!widget->accessibleName().isEmpty()) return widget->accessibleName();
+	QAccessibleInterface * item = QAccessible::queryAccessibleInterface(widget);
+	return (item != nullptr) ? item->text(QAccessible::Name) : QString();		// such as from its label
+}
+
 void MainWindow::focusArea(int direction) {
 	struct Area { QString name; QWidget * widget; QWidget * container; };
 	QList<Area> areas;
@@ -504,8 +517,20 @@ void MainWindow::focusArea(int direction) {
 	const int next = (current < 0) ? 0 : (current + direction + areas.count()) % areas.count();
 	const Area & area = areas.at(next);
 	area.widget->window()->activateWindow();
+	Accessibility::QuietFocusMove quiet;		// read it once, with the name of the area
 	area.widget->setFocus(Qt::ShortcutFocusReason);
-	Accessibility::announce(area.widget, area.name);
+	if (m_breadboardGridPanel != nullptr && area.widget == m_breadboardGridPanel->gridWidget()) m_breadboardGridPanel->setArrival(area.name);
+	else if (m_circuitListPanel != nullptr && area.widget == m_circuitListPanel->listWidget()) m_circuitListPanel->setArrival(area.name);
+	else if (area.widget != tabs->tabBar()) {
+		const QString name = nameToRead(area.widget);
+		// a screen reader reads the name of what is around the control, too
+		bool named = name.startsWith(area.name);
+		for (QWidget * around = area.widget->parentWidget(); around != nullptr && !named; around = around->parentWidget()) {
+			named = around->accessibleName() == area.name;
+			if (around == area.container) break;
+		}
+		if (!named) Accessibility::readAs(area.widget, tr("%1. %2", "name of an area, name of a control in it").arg(area.name, name));
+	}
 }
 
 void MainWindow::createViewTabShortcuts() {
@@ -591,10 +616,7 @@ void MainWindow::nameArrival() {
 		Accessibility::readAs(focused, tr("%1. Editor", "sketch and view name").arg(arrival));
 	}
 	else {
-		QString name = focused->accessibleName();
-		QAccessibleInterface * item = QAccessible::queryAccessibleInterface(focused);
-		if (name.isEmpty() && item != nullptr) name = item->text(QAccessible::Name);		// such as from its label
-		Accessibility::readAs(focused, tr("%1. %2", "sketch and view name, name of a control").arg(arrival, name));
+		Accessibility::readAs(focused, tr("%1. %2", "sketch and view name, name of a control").arg(arrival, nameToRead(focused)));
 	}
 }
 

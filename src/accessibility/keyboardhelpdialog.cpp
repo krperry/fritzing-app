@@ -20,6 +20,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "keyboardhelpdialog.h"
 
+#include "announce.h"
+
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QHBoxLayout>
@@ -34,6 +36,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 KeyboardHelpDialog::KeyboardHelpDialog(const QString & title, const QString & path, QWidget * parent) : QDialog(parent)
 {
 	setWindowTitle(title);
+	Accessibility::readOnlyFocus(this);
 	resize(860, 560);
 	auto * layout = new QVBoxLayout(this);
 	auto * columns = new QHBoxLayout();

@@ -120,6 +120,7 @@ public:
 	BreadboardGridPanel(SketchWidget * sketch, QUndoStack * undoStack, QWidget * parent = nullptr);
 
 	void focusGrid();
+	void sayIfEmpty();
 	void setArrival(const QString & arrival) { m_view->setArrival(arrival); }
 	QWidget * gridWidget() const;
 	QWidget * partsWidget() const;

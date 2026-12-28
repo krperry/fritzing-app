@@ -20,6 +20,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "quietaccessible.h"
 
+#include "announce.h"
+
 #include "breadboardgridpanel.h"
 
 #include <QAccessible>
@@ -29,16 +31,20 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QTimer>
+#include <QMenu>
+#include <QApplication>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QTabBar>
+
+#include <memory>
 
 static const char * Quiet = "quietForScreenReaders";
 static const char * EnteredRow = "enteredRow";		// 1 is the first
 
 namespace {
 
-/** One hole, or a heading if the row or the column is -1. */
 /**
  * What is selected in a list or grid. An item asks for this to say which list
  * it is in. NVDA reads nothing at all if there is no answer.
@@ -52,6 +58,7 @@ public:
 	bool clear() override { return false; }
 };
 
+/** One hole, or a heading if the row or the column is -1. */
 class HoleAccessible : public QAccessibleInterface
 {
 public:
@@ -286,7 +293,7 @@ private:
 	int m_index;
 };
 
-class TabBarAccessible : public QAccessibleWidget
+class TabBarAccessible : public QAccessibleWidget, public SelectionAccessible
 {
 public:
 	explicit TabBarAccessible(QTabBar * bar) : QAccessibleWidget(bar, QAccessible::Pane) { }
@@ -314,6 +321,27 @@ public:
 	}
 	QAccessibleInterface * childAt(int x, int y) const override { return child(bar()->tabAt(bar()->mapFromGlobal(QPoint(x, y)))); }
 	QAccessibleInterface * focusChild() const override { return bar()->hasFocus() ? child(bar()->currentIndex()) : nullptr; }
+
+	// without this, Qt says that a tab is selected only while it has the focus
+	void * interface_cast(QAccessible::InterfaceType type) override
+	{
+		if (type == QAccessible::SelectionInterface) return static_cast<QAccessibleSelectionInterface *>(this);
+		return QAccessibleWidget::interface_cast(type);
+	}
+
+	QList<QAccessibleInterface *> selectedItems() const override
+	{
+		QAccessibleInterface * current = child(bar()->currentIndex());
+		return (current != nullptr) ? QList<QAccessibleInterface *>({current}) : QList<QAccessibleInterface *>();
+	}
+
+	bool select(QAccessibleInterface * item) override
+	{
+		const int index = indexOfChild(item);
+		if (index < 0 || !bar()->isTabEnabled(index)) return false;
+		bar()->setCurrentIndex(index);
+		return true;
+	}
 
 private:
 	QTabBar * bar() const { return static_cast<QTabBar *>(widget()); }
@@ -452,6 +480,67 @@ public:
 	}
 };
 
+/**
+ * When a menu closes, the focus goes back to where it was, and a command can
+ * then open a dialog that takes it. Only the place it ends up is read.
+ */
+class MenuWatcher : public QObject
+{
+public:
+	explicit MenuWatcher(QObject * parent) : QObject(parent)
+	{
+		m_timer.setInterval(CheckInterval);
+		connect(&m_timer, &QTimer::timeout, this, &MenuWatcher::check);
+		qApp->installEventFilter(this);
+	}
+
+	bool eventFilter(QObject * object, QEvent * event) override
+	{
+		if ((event->type() == QEvent::Hide || event->type() == QEvent::Show) && qobject_cast<QMenu *>(object) != nullptr) {
+			if (event->type() == QEvent::Show) {
+				// going from one menu to the next, which reads itself
+				if (m_quiet != nullptr) m_quiet->cancel();
+				finish();
+			}
+			else if (m_quiet == nullptr && !inOtherMenu(object) && Accessibility::screenReaderRunning()) {
+				m_quiet = std::make_unique<Accessibility::QuietFocusMove>();
+				m_checks = 0;
+				m_timer.start();
+			}
+		}
+		return QObject::eventFilter(object, event);
+	}
+
+private:
+	static constexpr int CheckInterval = 50;		// ms
+	static constexpr int MostChecks = 20;
+
+	static bool inOtherMenu(QObject * menu)
+	{
+		QWidget * popup = QApplication::activePopupWidget();
+		return popup != nullptr && popup != menu && qobject_cast<QMenu *>(popup) != nullptr;
+	}
+
+	void check()
+	{
+		// a dialog gets the focus a moment after it is shown
+		QWidget * dialog = QApplication::activeModalWidget();
+		QWidget * focused = QApplication::focusWidget();
+		const bool waiting = dialog != nullptr && (focused == nullptr || focused->window() != dialog);
+		if (!waiting || ++m_checks >= MostChecks) finish();
+	}
+
+	void finish()
+	{
+		m_timer.stop();
+		m_quiet.reset();
+	}
+
+	QTimer m_timer;
+	std::unique_ptr<Accessibility::QuietFocusMove> m_quiet;
+	int m_checks = 0;
+};
+
 QString linkOf(const QLabel * label)
 {
 	static const QRegularExpression finder("<a href='([^']*)'");
@@ -515,7 +604,10 @@ QAccessibleInterface * create(const QString &, QObject * object)
 void QuietAccessible::install()
 {
 	static bool installed = false;
-	if (!installed) QAccessible::installFactory(create);
+	if (!installed) {
+		QAccessible::installFactory(create);
+		new MenuWatcher(qApp);
+	}
 	installed = true;
 }
 

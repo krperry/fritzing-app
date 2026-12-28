@@ -1,7 +1,10 @@
 This is an unofficial test version of Fritzing for Windows 10 and 11, 64-bit.
-It adds a way to build circuits with the keyboard and a screen reader. It is
-not made or supported by the Fritzing project, so please do not report its
-problems to them.
+With the keyboard and a screen reader, you can build a circuit on the
+breadboard, turn it into a printed circuit board, and save the files a board
+maker needs to produce it.
+
+It is not made or supported by the Fritzing project, so please do not report
+its problems to them.
 
 ## How to install
 
@@ -19,7 +22,24 @@ same time. Keep copies of sketches that matter to you.
 - **Shift+F1** opens a tutorial that builds a first circuit. It is also the
   file `tutorial.md` below.
 
-## New in this version
+## What is different from the original Fritzing
+
+- **Breadboard Grid:** explore the breadboard hole by hole, place parts and
+  add wires.
+- **Circuit List:** read the Schematic and PCB views as a list.
+- **Reports:** the circuit, the board and the build steps as text.
+- **Make PCB:** arranges the parts, draws the copper, runs the design check
+  and saves one zip file for a board maker.
+- **Make a Part:** makes a simple part from its measurements.
+- **Simulator:** spoken readings, and sound.
+
+All the changes are in
+[accessibility_changes.md](https://github.com/krperry/fritzing-app/blob/accessible-breadboard/accessibility_changes.md).
+
+No board made with this version has been ordered yet, as far as we know. Start
+with the smallest number, and check that your real parts fit.
+
+## New since beta 1
 
 - Moving around is read once. Before, Ctrl+Tab, closing the part search and
   other moves could be read up to three times.
@@ -28,6 +48,10 @@ same time. Keep copies of sketches that matter to you.
 - Ctrl+Tab to the Code view goes straight into the editor.
 - Everything on the Welcome page can be reached with the keyboard.
 - Coming back to Fritzing with Alt+Tab reads where you are.
+- A dialog opened from a menu is read without the control behind it.
+- NVDA reads the Welcome page and the breadboard, and no longer reads a whole
+  report or all the labels when a dialog opens.
+- F6 reads each area once.
 
 ## What to tell us
 

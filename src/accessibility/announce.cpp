@@ -82,6 +82,13 @@ void Accessibility::untilFocusLeaves(QWidget * widget, const std::function<void(
 	new FocusWatcher(widget, undo);
 }
 
+void Accessibility::readOnlyFocus(QDialog * dialog)
+{
+	// NVDA collects the text only if the dialog has no description. This one
+	// is a word joiner, which has no sound, no width and no braille.
+	dialog->setAccessibleDescription(QString(QChar(0x2060)));
+}
+
 void Accessibility::makeNew(QWidget * widget)
 {
 	if (widget == nullptr) return;

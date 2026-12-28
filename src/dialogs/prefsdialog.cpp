@@ -19,6 +19,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 ********************************************************************/
 
 #include "prefsdialog.h"
+#include "accessibility/announce.h"
 #include "translatorlistmodel.h"
 #include "../items/itembase.h"
 #include "../items/symbolpaletteitem.h"
@@ -51,6 +52,7 @@ PrefsDialog::PrefsDialog(const QString & language, QWidget *parent)
 	: QDialog(parent)
 {
 	this->setWindowTitle(QObject::tr("Preferences"));
+	Accessibility::readOnlyFocus(this);
 
 	m_name = language;
 	m_cleared = false;
