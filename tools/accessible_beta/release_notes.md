@@ -39,19 +39,19 @@ All the changes are in
 No board made with this version has been ordered yet, as far as we know. Start
 with the smallest number, and check that your real parts fit.
 
-## New since beta 1
+## New since beta 2
 
-- Moving around is read once. Before, Ctrl+Tab, closing the part search and
-  other moves could be read up to three times.
-- The Schematic and PCB views have a list to read: parts, pins, what is joined
-  to what, and where copper is missing.
-- Ctrl+Tab to the Code view goes straight into the editor.
-- Everything on the Welcome page can be reached with the keyboard.
-- Coming back to Fritzing with Alt+Tab reads where you are.
-- A dialog opened from a menu is read without the control behind it.
-- NVDA reads the Welcome page and the breadboard, and no longer reads a whole
-  report or all the labels when a dialog opens.
-- F6 reads each area once.
+- When a part turns on or off in the simulator, you can choose tones, words or
+  both. Words are easier to follow with many parts, such as "LED3 and M4 on".
+  To choose, press Enter in the grid, then "Speech and sound settings".
+- Motors and buzzers have tones too. An LED beeps once, a motor twice and a
+  buzzer three times.
+- Speech no longer falls behind when a circuit changes fast. You hear the
+  latest, and how many changes were left out.
+- The pick and place file, which tells an assembler where each part goes, had
+  three mistakes. Parts turned 90 or 270 degrees were half a turn off, many
+  through-hole parts were marked as surface mount, and some USB sockets were
+  missing. If you correct the angles by hand now, stop doing that.
 
 ## What to tell us
 
