@@ -139,6 +139,10 @@ void Accessibility::playLevels(const std::vector<double> & levels, double second
 	if (writeSound(path, samples, pitchAt, [samples](int i) { return faded(i, samples); })) playStoppable(path);
 }
 
+static std::vector<Accessibility::Beeps> * recorded = nullptr;
+
+void Accessibility::recordBeeps(std::vector<Beeps> * record) { recorded = record; }
+
 double Accessibility::playBeeps(const std::vector<Beeps> & groups, double gap)
 {
 	const QString path = soundPath("levels.wav");
@@ -159,6 +163,10 @@ double Accessibility::playBeeps(const std::vector<Beeps> & groups, double gap)
 		}
 	}
 	if (path.isEmpty() || pitches.empty()) return 0;
+	if (recorded != nullptr) {
+		recorded->insert(recorded->end(), groups.begin(), groups.end());
+		return double(pitches.size()) / SampleRate;
+	}
 	stopSound();		// before its file is replaced
 	if (!writeSound(path, int(pitches.size()), [&pitches](int i) { return pitches[i]; }, [&loudness](int i) { return loudness[i]; })) return 0;
 	playStoppable(path);

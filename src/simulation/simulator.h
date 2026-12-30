@@ -72,6 +72,7 @@ public:
 	const QList<QPointer<ItemBase>> & simulatedParts() const { return m_itemBases; }	// in the schematic
 	std::vector<double> voltagesAt(long itemID, const QString & connectorID);
 	std::vector<double> currentVector(ItemBase * part);
+	double leastMotorVolts(ItemBase * motor) { return getMaxPropValue(motor, "voltage (min)"); }
 
 private:
 	void resetTimer();

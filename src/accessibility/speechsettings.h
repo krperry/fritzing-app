@@ -34,9 +34,12 @@ class SpeechSettings : public QDialog
 public:
 	enum HoleSpeech { HoleOnly, HoleAndStrip, Everything };
 	static HoleSpeech holeSpeech();
-	static bool speaksDuringRun();
+	/** How to say that a part turns on or off while the simulator runs. */
+	enum ChangeOutput { TonesAndWords, WordsOnly, TonesOnly };
+	static ChangeOutput changeOutput();
+	static bool usesWords() { return changeOutput() != TonesOnly; }
+	static bool usesTones() { return changeOutput() != WordsOnly; }
 	static bool speaksSummary();
-	static bool beeps();
 	static bool playsFinishedRun();
 
 	explicit SpeechSettings(QWidget * parent);
@@ -44,9 +47,8 @@ public:
 
 protected:
 	QComboBox * m_hole = nullptr;
-	QCheckBox * m_duringRun = nullptr;
+	QComboBox * m_changes = nullptr;
 	QCheckBox * m_summary = nullptr;
-	QCheckBox * m_beeps = nullptr;
 	QCheckBox * m_playRun = nullptr;
 };
 

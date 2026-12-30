@@ -41,6 +41,9 @@ double levelPitch(double level);
 /** One of several pitches that are easy to tell apart, the first is the lowest. */
 double distinctPitch(int index, int count);
 
+/** For tests: keep the groups of beeps here instead of playing them. */
+void recordBeeps(std::vector<Beeps> * record);
+
 /** Stop playLevels or playBeeps. */
 void stopSound();
 

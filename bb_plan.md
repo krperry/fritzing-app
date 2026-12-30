@@ -160,7 +160,7 @@ Building:
 - U: press or release a button or switch, or turn a potentiometer
 - Shift+X: run the simulator over time, or stop it
 - Space: pause and play a run over time
-- Period and comma: one step forward and back, with a beep for each lit LED
+- Period and comma: one step forward and back, with a beep for each part that is on
 - J and Shift+J: next and previous time something goes on or off
 - H: readings over time, as a summary, a table and sound
 - Delete: remove the part or wire here, after saying what it is

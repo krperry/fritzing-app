@@ -45,12 +45,27 @@ public:
 	void setSimulator(Simulator * simulator);
 	bool isRunning() const;
 
-	/** The ids of LEDs. In a run over time, a very dim one counts as off. */
-	struct Lights { QList<long> lit, wentOn, wentOff, brightnessChanged; };
+	/** The ids of LEDs, motors and buzzers. In a run over time, a very dim LED counts as off. */
+	struct Active { QList<long> on, wentOn, wentOff, brightnessChanged; };
+	/** Something that a part did. */
+	struct Change {
+		enum Kind { Warning, Recovered, Cause, On, Off, Other };
+		long id = 0;
+		Kind kind = Other;
+		QString text;		// for on and off, only the name of the part
+	};
 	/** What is different since the last time this was called. */
-	QStringList changes(Lights & lights);
-	/** The ids of every LED in the sketch, in the order of their names: LED2 before LED10. */
-	QList<long> allLights() const;
+	QList<Change> changes(Active & active);
+	/** "Warning: ... S1 is pressed. LED3, LED5 and M4 on." Empty if there are none. */
+	static QString inWords(const QList<Change> & changes);
+	static QString onText(const QStringList & names);
+	static QString offText(const QStringList & names);
+
+	/** The tone of a part that turns on and off: LEDs beep once, motors twice, buzzers three times. */
+	struct Tone { long id; int index; int count; int beeps; };
+	/** In the order of the names, LED2 before LED10. LEDs come first, then motors. */
+	QList<Tone> tones() const;
+	bool hasLights() const;
 	/** The amps through an LED now. If it is just going on, what it gets to a moment later. */
 	double lightCurrent(long id, bool goingOn) const;
 	void forget();
@@ -64,6 +79,7 @@ public:
 	static QString amps(double value);
 	static bool isBuzzer(ItemBase * part);
 	static bool isLed(ItemBase * part);
+	static bool isMotor(ItemBase * part);
 	// The breadboard pins of a part with two of them. False if it has more or fewer.
 	static bool plusAndMinus(ItemBase * part, ConnectorItem * & plus, ConnectorItem * & minus);
 
@@ -73,8 +89,10 @@ protected:
 		QString kind;		// the same without numbers
 		bool isSwitch = false;
 		bool isLight = false;
-		bool isLit = false;
 		bool isDim = false;
+		bool turnsOn = false;		// an LED, motor or buzzer that can be read
+		bool isOn = false;
+		bool isPlain = false;		// "on" or "off" says it all
 	};
 	State stateOf(ItemBase * part) const;
 	bool voltageAt(ConnectorItem * connector, double & volts) const;

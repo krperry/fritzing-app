@@ -15,6 +15,10 @@ At the same time, it starts a second copy as if there were no screen reader.
 That one checks that the lists stay closed, the keyboard goes to the picture,
 and the window title is as it always was, for people who use the picture.
 
+A third copy runs the simulator with two example circuits. It checks what is
+said and which tones are asked for, with tones, words and both. The tones are
+not played.
+
 ## How to run it
 
 Build it from the main project, in a folder next to `build`:

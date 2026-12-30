@@ -70,7 +70,9 @@ static constexpr int CellWidth = 46;
 static constexpr int DetailsHeight = 90;
 static constexpr int MaxPinsSpoken = 4;
 static constexpr double SamePosition = 1;		// scene units
-static constexpr int QuietTime = 3000;		// ms between messages while a run over time plays
+// while a run over time plays; people listen at different speeds, so this is a guess
+static constexpr int WordTime = 300;		// ms
+static constexpr int ShortestMessage = 1000;
 // as they are in the part files, so not translated
 static const QString SwitchStatus = "switch status", SwitchPressed = "Pressed", SwitchReleased = "Released";
 static const QString KnobStatus = "knob status";
@@ -1354,6 +1356,8 @@ void BreadboardGridPanel::setSimulator(Simulator * simulator)
 	if (simulator == nullptr) return;
 	connect(simulator, &Simulator::simulationStartedOrStopped, this, [this](bool running) {
 		m_reader.forget();
+		takeUnsaid();
+		m_warnedParts.clear();
 		m_justStarted = running;
 		m_justUsed = m_justRestarted = m_justStepped = false;
 		if (!running && isVisible()) showMessage(tr("Simulator stopped"));
@@ -1375,40 +1379,85 @@ void BreadboardGridPanel::showResults()
 {
 	// a run over time plays on for a moment until it starts again with the change
 	if (m_justUsed && m_simulator->isTimed() && !m_justStarted && !m_justRestarted && !m_justStepped) return;
-	const QStringList changes = m_reader.changes(m_lights);
+	QList<SimulatorReader::Change> changes = m_reader.changes(m_active);
 	if (m_isJumping) return;
 	const bool started = m_justStarted, used = m_justUsed, restarted = m_justRestarted, stepped = m_justStepped;
 	m_justStarted = m_justUsed = m_justRestarted = m_justStepped = false;
 	if (!isVisible()) return;		// only for people who use the grid
-	if (stepped && m_simulator->isTimed()) beepMoment(m_lights.wentOn);
+	const bool timed = m_simulator->isTimed();
+	if (stepped && timed) beepMoment(m_active.wentOn);
 	// over time only going on beeps, or LEDs that take turns would be hard to tell apart
-	else if (m_simulator->isTimed()) beepLights(m_lights.wentOn, true);
-	else beepLights(m_lights.wentOn + m_lights.brightnessChanged, true, m_lights.wentOff);
-	const QString text = changes.isEmpty() ? QString() : changes.join(". ") + ".";
-	if (m_simulator->isTimed()) {
+	else if (timed) beepParts(m_active.wentOn, true);
+	else beepParts(m_active.wentOn + m_active.brightnessChanged, true, m_active.wentOff);
+
+	const int changeCount = int(changes.count());
+	if (!SpeechSettings::usesWords()) {
+		// leave out what a tone has said; a step has no tone for off
+		using Change = SimulatorReader::Change;
+		changes.removeIf([this, stepped, timed](const Change & change) {
+			return change.kind == Change::On || (change.kind == Change::Off && !(stepped && timed))
+				|| (change.kind == Change::Other && m_active.brightnessChanged.contains(change.id));
+		});
+	}
+	const QString text = SimulatorReader::inWords(changes);
+	if (timed) {
 		const QString time = TimedReadings::seconds(m_simulator->timeNow());
 		if (started || restarted) {
 			const QString length = TimedReadings::seconds(m_simulator->startTime() + m_simulator->lastStep() * m_simulator->stepTime());
-			m_sinceSpoken.start();
-			if (restarted) showMessage((text + " " + tr("The run starts again from the beginning.")).trimmed());
-			else showMessage(tr("Running over time, to %1. Space pauses.").arg(length));
+			takeUnsaid();
+			m_warnedParts.clear();
+			const QString message = restarted ? (text + " " + tr("The run starts again from the beginning.")).trimmed()
+											  : tr("Running over time, to %1. Space pauses.").arg(length);
+			startSpeaking(message);
+			showMessage(message);
 		}
 		else if (stepped) {
 			const QString now = channelsNow().isEmpty() ? QString() : channelsNow().join(". ") + ".";
 			const QString all = (text + " " + now).trimmed();
-			showMessage(tr("%1. %2", "a time, and what happens then").arg(time, all.isEmpty() ? tr("No change.") : all));
+			if (all.isEmpty() && changeCount > 0) showMessage(time);		// a tone said the rest
+			else showMessage(tr("%1. %2", "a time, and what happens then").arg(time, all.isEmpty() ? tr("No change.") : all));
 		}
-		else if (!text.isEmpty() && SpeechSettings::speaksDuringRun() && (!m_sinceSpoken.isValid() || m_sinceSpoken.elapsed() > QuietTime)) {
-			// things can change faster than they can be said: the tones and
-			// the summary at the end tell the rest
-			m_sinceSpoken.start();
-			showMessage(tr("%1. %2", "a time, and what happens then").arg(time, text));
-		}
+		else sayWhilePlaying(changes);
 		return;
 	}
 	if (started) showMessage(tr("Simulator running. %1").arg(m_reader.summary()));
-	else if (!changes.isEmpty()) showMessage(text + (used && changes.count() == 1 ? " " + tr("Nothing else changed.") : QString()));
-	else if (used) showMessage(tr("Nothing changed"));
+	else if (!changes.isEmpty()) showMessage(text + (used && changeCount == 1 ? " " + tr("Nothing else changed.") : QString()));
+	else if (used && changeCount == 0) showMessage(tr("Nothing changed"));
+}
+
+void BreadboardGridPanel::startSpeaking(const QString & text)
+{
+	m_sinceSpoken.start();
+	m_speakingTime = std::max(ShortestMessage, WordTime * int(text.split(' ', Qt::SkipEmptyParts).count()));
+}
+
+QString BreadboardGridPanel::takeUnsaid()
+{
+	QString result = SimulatorReader::inWords(m_unsaid);
+	if (!result.isEmpty() && m_leftOut > 0) result += " " + tr("%1 left out.", "changes that were too fast to say").arg(m_leftOut);
+	m_unsaid.clear();
+	m_leftOut = 0;
+	return result;
+}
+
+void BreadboardGridPanel::sayWhilePlaying(const QList<SimulatorReader::Change> & changes)
+{
+	using Change = SimulatorReader::Change;
+	for (const Change & change : changes) {
+		// A part can be overloaded for a moment in every cycle. Once is enough
+		// to know, and more would leave no time for the rest.
+		if (change.kind == Change::Recovered) continue;
+		if (change.kind == Change::Warning) {
+			if (m_warnedParts.contains(change.id)) continue;
+			m_warnedParts << change.id;
+		}
+		else m_leftOut += int(m_unsaid.removeIf([&change](const Change & other) { return other.id == change.id && other.kind != Change::Warning; }));
+		m_unsaid << change;
+	}
+	if (m_unsaid.isEmpty() || (m_sinceSpoken.isValid() && m_sinceSpoken.elapsed() < m_speakingTime)) return;
+	const QString text = takeUnsaid();
+	startSpeaking(text);
+	showMessage(text);
 }
 
 void BreadboardGridPanel::toggleTimedRun()
@@ -1446,19 +1495,23 @@ void BreadboardGridPanel::togglePause()
 	if (!checkTimed()) return;
 	if (m_simulator->isPlaying()) {
 		m_simulator->setPaused(true);
+		takeUnsaid();		// this says how everything is now
 		showMessage(tr("Paused at %1. %2").arg(TimedReadings::seconds(m_simulator->timeNow()), m_reader.summary(channelsNow())));
 		return;
 	}
 	const bool atEnd = m_simulator->currentStep() >= m_simulator->lastStep();
 	if (atEnd) m_simulator->showStep(0);
-	m_sinceSpoken.start();
-	showMessage(atEnd ? tr("Playing again from the start") : tr("Playing from %1").arg(TimedReadings::seconds(m_simulator->timeNow())));
+	const QString message = atEnd ? tr("Playing again from the start") : tr("Playing from %1").arg(TimedReadings::seconds(m_simulator->timeNow()));
+	takeUnsaid();
+	startSpeaking(message);
+	showMessage(message);
 	m_simulator->setPaused(false);
 }
 
 void BreadboardGridPanel::showTimeStep(unsigned long step)
 {
 	m_justStepped = true;
+	takeUnsaid();
 	m_simulator->showStep(step);
 	m_justStepped = false;
 }
@@ -1478,43 +1531,50 @@ static double loudnessOf(double amps)
 	return 0.2 * std::pow(10, std::min(part, 1.0));
 }
 
-void BreadboardGridPanel::beepLights(const QList<long> & on, bool goingOn, const QList<long> & off)
+void BreadboardGridPanel::beepParts(const QList<long> & on, bool goingOn, const QList<long> & off)
 {
-	if ((on.isEmpty() && off.isEmpty()) || !SpeechSettings::beeps()) return;
+	if ((on.isEmpty() && off.isEmpty()) || !SpeechSettings::usesTones()) return;
 	if (m_beepTimer.isActive()) {
-		// let the LED before this one finish; going off is not worth the wait
-		for (long id : on) if (!m_waitingLights.contains(id)) m_waitingLights << id;
+		// let the part before this one finish; going off is not worth the wait
+		for (long id : on) if (!m_waitingBeeps.contains(id)) m_waitingBeeps << id;
 		return;
 	}
-	const QList<long> all = m_reader.allLights();
+	const QList<SimulatorReader::Tone> all = m_reader.tones();
 	std::vector<Accessibility::Beeps> beeps;
-	for (long id : all) if (on.contains(id)) beeps.push_back({ Accessibility::distinctPitch(int(all.indexOf(id)), int(all.count())), 1, 0.15, loudnessOf(m_reader.lightCurrent(id, goingOn)) });
-	for (long id : all) if (off.contains(id)) beeps.push_back({ Accessibility::distinctPitch(int(all.indexOf(id)), int(all.count())), 1, 0.05, 0.2 });
+	for (const auto & tone : all) {
+		if (!on.contains(tone.id)) continue;
+		// only the current of an LED is a measure of how much it does
+		const double loudness = tone.beeps == 1 ? loudnessOf(m_reader.lightCurrent(tone.id, goingOn)) : 1;
+		beeps.push_back({ Accessibility::distinctPitch(tone.index, tone.count), tone.beeps, tone.beeps == 1 ? 0.15 : 0.08, loudness });
+	}
+	for (const auto & tone : all) {
+		if (off.contains(tone.id)) beeps.push_back({ Accessibility::distinctPitch(tone.index, tone.count), tone.beeps, 0.05, 0.2 });
+	}
 	const double seconds = Accessibility::playBeeps(beeps, 0.08);
 	if (seconds > 0) m_beepTimer.start(int(seconds * 1000) + 50);
 }
 
 void BreadboardGridPanel::beepWaiting()
 {
-	const QList<long> waiting = m_waitingLights;
-	m_waitingLights.clear();
-	beepLights(waiting, true);
+	const QList<long> waiting = m_waitingBeeps;
+	m_waitingBeeps.clear();
+	beepParts(waiting, true);
 }
 
 void BreadboardGridPanel::beepMoment(const QList<long> & goingOn)
 {
 	// what the last key started is no longer of interest
 	m_beepTimer.stop();
-	m_waitingLights.clear();
+	m_waitingBeeps.clear();
 	Accessibility::stopSound();
-	if (m_reader.allLights().isEmpty()) beepChannels();
-	else if (goingOn.isEmpty()) beepLights(m_lights.lit, false);
-	else beepLights(goingOn, true);
+	if (!goingOn.isEmpty()) beepParts(goingOn, true);
+	else if (m_reader.hasLights()) beepParts(m_active.on, false);
+	else beepChannels();
 }
 
 void BreadboardGridPanel::beepChannels() const
 {
-	if (!SpeechSettings::beeps()) return;
+	if (!SpeechSettings::usesTones()) return;
 	// in the order they are spoken, and as many beeps as the channel's number
 	const TimedReadings readings(m_simulator, m_sketch);
 	const size_t step = m_simulator->currentStep();
@@ -1550,12 +1610,15 @@ void BreadboardGridPanel::goToSwitch(int direction)
 	else if (direction < 0 && before == steps.begin()) showMessage(tr("Nothing goes on or off before this"));
 	else {
 		const int step = direction > 0 ? *next : *(before - 1);
-		m_sinceSpoken.start();		// so that only this is said
+		takeUnsaid();
 		m_isJumping = true;
 		m_simulator->showStep(step);
 		m_isJumping = false;
-		beepMoment(readings.lightsOnAt(step));
-		showMessage(tr("%1. %2", "a time, and what happens then").arg(TimedReadings::seconds(m_simulator->timeNow()), readings.switchesAt(step).join(". ") + "."));
+		beepMoment(readings.partsOnAt(step));
+		const QString time = TimedReadings::seconds(m_simulator->timeNow());
+		const QStringList switches = SpeechSettings::usesWords() ? readings.switchesAt(step) : readings.switchesWithoutToneAt(step);
+		if (switches.isEmpty()) showMessage(time);		// a tone said the rest
+		else showMessage(tr("%1. %2", "a time, and what happens then").arg(time, switches.join(". ") + "."));
 	}
 }
 
@@ -1568,8 +1631,9 @@ void BreadboardGridPanel::timedRunFinished()
 		const TimedReadings readings(m_simulator, m_sketch);
 		const QStringList all = readings.describeAll();
 		const QString time = TimedReadings::seconds(m_simulator->timeNow());
-		if (!SpeechSettings::speaksSummary()) showMessage(tr("Finished at %1").arg(time));
-		else if (all.isEmpty()) showMessage(tr("Finished at %1. There is no LED, voltmeter, buzzer or oscilloscope channel to follow. Press Q to hear what the circuit is doing.").arg(time));
+		const QString last = takeUnsaid();
+		if (!SpeechSettings::speaksSummary()) showMessage((last + " " + tr("Finished at %1").arg(time)).trimmed());
+		else if (all.isEmpty()) showMessage(tr("Finished at %1. There is no LED, motor, voltmeter, buzzer or oscilloscope channel to follow. Press Q to hear what the circuit is doing.").arg(time));
 		else showMessage(tr("Finished at %1. %2. Press H for the readings.").arg(time, all.join(". ")));
 		if (!all.isEmpty() && SpeechSettings::playsFinishedRun()) TimedReadingsDialog::play(readings.signalList().first(), 3);
 	});
@@ -1581,7 +1645,7 @@ void BreadboardGridPanel::showHistory()
 	m_simulator->setPaused(true);
 	const TimedReadings readings(m_simulator, m_sketch);
 	if (readings.signalList().isEmpty()) {
-		showMessage(tr("There are no readings. Add an LED, a voltmeter, a buzzer or an oscilloscope to follow"));
+		showMessage(tr("There are no readings. Add an LED, a motor, a voltmeter, a buzzer or an oscilloscope to follow"));
 		return;
 	}
 	QPointer<QWidget> focus = QApplication::focusWidget();

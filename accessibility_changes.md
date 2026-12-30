@@ -102,7 +102,7 @@ The grid can now change the sketch. These keys only work inside it:
   entry has not changed.
 - **Space:** pause a run over time, or play on. At the end, it plays again.
 - **Period and comma:** one step forward and back in time. This also pauses.
-  Each oscilloscope channel is spoken, and each LED that is lit beeps. An LED
+  Each oscilloscope channel is spoken, and each part that is on beeps. A part
   that has just turned on beeps alone.
 - **In a sketch without LEDs,** period and comma beep for the oscilloscope
   channels instead, in the order they are spoken. Channel 1 beeps once,
@@ -112,18 +112,26 @@ The grid can now change the sketch. These keys only work inside it:
   or low.
 - **H:** open Readings Over Time: a summary, a table that can be saved as a
   spreadsheet file, and any signal as sound. A higher pitch is a higher value.
-- **While the simulator runs** and the grid is open, changes are spoken, and
-  an LED beeps when it turns on. Each LED has its own pitch, in the order of
-  their names, and each is 1.8 times the one before. With more than five LEDs
-  the pitches are closer together. More current makes the beep louder, up to
-  20 milliamps. Turning a potentiometer beeps the LEDs that it changes. When
-  an LED turns off, its beep is short and soft; in a run over time there is no
-  beep for that. With the grid closed there is no sound.
+- **While the simulator runs** and the grid is open, LEDs, motors and buzzers
+  that turn on or off are given as tones, words or both. Words are short, and
+  parts that change together are said together: "LED3, LED5 and M4 on". Press
+  V or Q for the current or voltage.
+- **In a run over time,** speech does not fall behind. If changes come too
+  fast, only the latest for each part is said, and then how many were left
+  out. A warning is said once in each run. Stepping gives every change.
+- **Tones:** an LED beeps once, a motor twice and a buzzer three times. Each
+  part has its own pitch among its kind, in the order of their names, and
+  each is 1.8 times the one before. With more than five of a kind the pitches
+  are closer together. More current makes the beep of an LED louder, up to 20
+  milliamps. Turning a potentiometer beeps the LEDs that it changes. The
+  beep for turning off is short and soft; in a run over time there is none.
+  With the grid closed there is no sound.
 - **When a run over time ends,** a summary is spoken.
 - **Speech and sound settings,** in the grid's Enter menu, choose how much is
-  said for each hole, if changes and the summary are spoken in a run over
-  time, and if LEDs and steps beep. They can also play the first signal of a
-  run as sound when it ends; this is off to begin with.
+  said for each hole, and tones, words or both for parts that turn on or off.
+  They also choose if a summary is spoken when a run over time ends, and if
+  its first signal is played as sound; that is off to begin with. The earlier
+  choices for beeps and speech are kept.
 - **If the circuit changes during a run started with Shift+X,** the run begins
   again from the start.
 - **Ctrl+Z and Ctrl+Y:** undo and redo as before, and now say what changed.

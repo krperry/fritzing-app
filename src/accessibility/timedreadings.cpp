@@ -114,6 +114,15 @@ TimedReadings::TimedReadings(Simulator * simulator, SketchWidget * sketch)
 			subtract(signal.values, simulator->voltageVector(com));
 			add(signal);
 		}
+		else if (inSchematic != nullptr && SimulatorReader::isMotor(part)) {
+			ConnectorItem * first = probe(inSchematic, "pin 1"), * second = probe(inSchematic, "pin 2");
+			if (first == nullptr || second == nullptr) continue;
+			signal.name = name;
+			signal.motorVolts = simulator->leastMotorVolts(inSchematic);
+			signal.values = simulator->voltageVector(first);
+			subtract(signal.values, simulator->voltageVector(second));
+			add(signal);
+		}
 		else if (SimulatorReader::isBuzzer(part)) {
 			ConnectorItem * plus = nullptr, * minus = nullptr;
 			if (!SimulatorReader::plusAndMinus(part, plus, minus)) continue;
@@ -125,6 +134,7 @@ TimedReadings::TimedReadings(Simulator * simulator, SketchWidget * sketch)
 				return std::vector<double>();
 			};
 			signal.name = name;
+			signal.isBuzzer = true;
 			signal.values = at(plus);
 			subtract(signal.values, at(minus));
 			add(signal);
@@ -156,8 +166,20 @@ std::vector<double> TimedReadings::levels(const Signal & signal)
 	return result;
 }
 
+QList<TimedReadings::Edge> TimedReadings::motorEdges(const Signal & signal) const
+{
+	const auto turning = [&signal](double volts) { return std::abs(volts) < signal.motorVolts ? 0 : volts > 0 ? 1 : -1; };
+	QList<Edge> result;
+	for (int i = 1; i < int(signal.values.size()); i++) {
+		const int now = turning(signal.values[i]);
+		if (now != turning(signal.values[i - 1])) result << Edge { i, timeAt(i), now != 0, now };
+	}
+	return result;
+}
+
 QList<TimedReadings::Edge> TimedReadings::edges(const Signal & signal) const
 {
+	if (signal.motorVolts > 0) return motorEdges(signal);
 	// It has to go most of the way up or down to count, so that ripple does not.
 	QList<Edge> result;
 	if (signal.values.empty() || isSteady(signal)) return result;
@@ -188,24 +210,31 @@ QList<int> TimedReadings::switchSteps() const
 	return result;
 }
 
-QStringList TimedReadings::switchesAt(int step) const
+QStringList TimedReadings::switchesAt(int step) const { return switches(step, true); }
+QStringList TimedReadings::switchesWithoutToneAt(int step) const { return switches(step, false); }
+
+QStringList TimedReadings::switches(int step, bool withTones) const
 {
-	QStringList result;
+	QStringList on, off, result;
 	for (const Signal & signal : m_signals) {
 		for (const Edge & edge : edges(signal)) {
 			if (edge.step != step) continue;
-			result << (signal.isLight ? (edge.rising ? tr("%1 goes on") : tr("%1 goes off"))
-									  : (edge.rising ? tr("%1 goes high") : tr("%1 goes low"))).arg(signal.name);
+			const bool isPart = signal.isLight || signal.motorVolts > 0 || signal.isBuzzer;
+			if (isPart && edge.rising && !withTones) continue;
+			if (isPart) (edge.rising ? on : off) << signal.name;
+			else result << (edge.rising ? tr("%1 goes high") : tr("%1 goes low")).arg(signal.name);
 		}
 	}
+	if (!off.isEmpty()) result.prepend(SimulatorReader::offText(off));
+	if (!on.isEmpty()) result.prepend(SimulatorReader::onText(on));
 	return result;
 }
 
-QList<long> TimedReadings::lightsOnAt(int step) const
+QList<long> TimedReadings::partsOnAt(int step) const
 {
 	QList<long> result;
 	for (const Signal & signal : m_signals) {
-		if (!signal.isLight) continue;
+		if (!signal.isLight && signal.motorVolts <= 0 && !signal.isBuzzer) continue;
 		for (const Edge & edge : edges(signal)) if (edge.step == step && edge.rising) result << signal.id;
 	}
 	return result;
@@ -247,6 +276,7 @@ QString TimedReadings::describe(const Signal & signal) const
 	const QString note = signal.note.isEmpty() ? QString() : ". " + signal.note;
 
 	if (signal.isLight && high < LitCurrent) return tr("%1 is off the whole time").arg(name) + note;
+	if (signal.motorVolts > 0) return describeMotor(signal, all) + note;
 	if (all.isEmpty()) {
 		if (isSteady(signal)) {
 			return (signal.isLight ? tr("%1 is on the whole time, %2") : tr("%1 stays at %2")).arg(name, reading(signal, signal.values.back())) + note;
@@ -301,6 +331,22 @@ QString TimedReadings::describe(const Signal & signal) const
 		result += ". " + tr("This is too fast for these readings to be exact. Use an oscilloscope with a shorter time per division");
 	}
 	return result + note;
+}
+
+QString TimedReadings::describeMotor(const Signal & signal, const QList<Edge> & all) const
+{
+	const auto direction = [](int turning) { return turning > 0 ? tr("clockwise") : tr("counterclockwise"); };
+	if (all.isEmpty()) {
+		const double volts = signal.values.back();
+		if (std::abs(volts) < signal.motorVolts) return tr("%1 is off the whole time").arg(signal.name);
+		return tr("%1 is on the whole time, %2").arg(signal.name, direction(volts > 0 ? 1 : -1));
+	}
+	QStringList events;
+	for (const Edge & edge : all.mid(0, 6)) {
+		events << (edge.turning == 0 ? tr("off at %1").arg(seconds(edge.time)) : tr("on at %1, %2").arg(seconds(edge.time), direction(edge.turning)));
+	}
+	if (all.count() > events.count()) events << tr("and %1 more changes").arg(all.count() - events.count());
+	return tr("%1: %2").arg(signal.name, events.join(", "));
 }
 
 QStringList TimedReadings::describeAll() const

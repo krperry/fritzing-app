@@ -24,6 +24,7 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
+#include <QSet>
 #include <QTableView>
 #include <QTimer>
 #include <QWidget>
@@ -174,8 +175,13 @@ protected:
 	/** Beep for each oscilloscope channel at this step. */
 	void beepChannels() const;
 	/** Every LED has its own pitch, and is louder with more current. One that goes off is short and soft. */
-	void beepLights(const QList<long> & on, bool goingOn, const QList<long> & off = QList<long>());
+	void beepParts(const QList<long> & on, bool goingOn, const QList<long> & off = QList<long>());
 	void beepWaiting();
+	/** Keeps changes until the last message is likely over, so that speech never falls behind. */
+	void sayWhilePlaying(const QList<SimulatorReader::Change> & changes);
+	/** The changes not said yet, and how many were left out. Forgets them. */
+	QString takeUnsaid();
+	void startSpeaking(const QString & text);
 	/** For a moment of a paused run: the LEDs that go on, or else those that are lit. */
 	void beepMoment(const QList<long> & goingOn);
 	void goToTimeStep(int direction);
@@ -254,10 +260,14 @@ protected:
 	bool m_justRestarted = false;		// a run over time, because the circuit changed
 	bool m_justStepped = false;
 	bool m_isJumping = false;			// to a switch, which does its own talking
-	SimulatorReader::Lights m_lights;
-	QTimer m_beepTimer;					// runs while LEDs beep
-	QList<long> m_waitingLights;		// to beep after that
+	SimulatorReader::Active m_active;
+	QTimer m_beepTimer;					// runs while parts beep
+	QList<long> m_waitingBeeps;			// to beep after that
 	QElapsedTimer m_sinceSpoken;
+	int m_speakingTime = 0;				// ms that the last message takes to say, more or less
+	QList<SimulatorReader::Change> m_unsaid;	// waiting for that, only the latest for each part
+	int m_leftOut = 0;					// how many it replaced
+	QSet<long> m_warnedParts;			// in this run
 
 	QPointer<ConnectorItem> m_wireStart;
 	bool m_wireKeysExplained = false;

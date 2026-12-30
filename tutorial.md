@@ -160,10 +160,10 @@ It is also in the File menu, under Export.
 
 1. In the grid, press **X** to run the simulator. You hear: "Simulator
    running. J1 is silent. LED1 is off. S1 is released."
-2. Press **U** to press the button. You hear a beep, then: "S1 is
-   pressed. J1 would buzz, 3 volts. LED1 is on, 4.09 milliamps."
-3. Press **U** again to let go. You hear a short, soft beep, and the LED
-   and buzzer are off again.
+2. Press **U** to press the button. You hear one beep for the LED and three
+   for the buzzer, and: "S1 is pressed. J1 and LED1 on."
+3. Press **U** again to let go. The beeps are short and soft, and you hear:
+   "S1 is released. J1 and LED1 off."
 4. Press **V** at any hole to hear its voltage, and the current through the
    part there.
 5. Press **Q** to hear everything again.
@@ -174,7 +174,7 @@ to Z6. It warns that the battery is overloaded. Press Ctrl+Z to undo it. Never
 do this with a real battery.
 
 If you do not want the beeps, press Enter at any hole, choose "Speech and
-sound settings", and turn off "Beep for LEDs and for steps in time".
+sound settings", and choose "Words only" for when a part turns on or off.
 
 ### A circuit that changes over time
 

@@ -145,9 +145,11 @@ and press W. Then press Ctrl+Shift+B, go to a hole and press W.
 - **Q:** what every part is doing.
 - **V:** the voltage at this hole, and the current through the part here.
 
-You hear changes as they happen. Each LED beeps at its own pitch when it turns
-on, and louder with more current. When it turns off, the beep is short and
-soft. Some parts cannot be simulated. Q tells you which.
+You hear changes as they happen, such as "LED3 and M4 on". Each part also
+beeps at its own pitch when it turns on: once for an LED, twice for a motor
+and three times for a buzzer. An LED is louder with more current. When a part
+turns off, the beep is short and soft. You can choose tones, words or both in
+the settings below. Some parts cannot be simulated. Q tells you which.
 
 # Running the circuit over time
 
@@ -155,7 +157,8 @@ Use this for a circuit that changes by itself, such as a flasher.
 
 - **Shift+X:** run over time, or stop.
 - **Space:** pause, or play on.
-- **Period and comma:** one step forward and back. Each lit LED beeps.
+- **Period and comma:** one step forward and back. Each part that
+  is on beeps.
 - **J and Shift+J:** next and previous time something goes on or off, or high
   or low.
 - **H:** Readings Over Time. It has a summary, a table that you can save as a
@@ -164,6 +167,9 @@ Use this for a circuit that changes by itself, such as a flasher.
 If a sketch has an oscilloscope but no LEDs, each step beeps for its channels:
 once for channel 1, twice for channel 2, and so on. A higher pitch is a higher
 voltage.
+
+If things change faster than they can be said, you hear the latest, and how
+many changes were left out. Use J to hear each one.
 
 If you change the circuit, such as by pressing a button with U, the run starts
 again from the beginning.
@@ -174,9 +180,9 @@ Press Enter in the grid and choose "Speech and sound settings". You can
 choose:
 
 - How much is said when you move to a hole: short, normal or long.
-- If changes are spoken while a run over time plays.
+- Tones, words or both, for parts that turn on or off in the simulator. Words
+  are easier to follow in a circuit with many parts.
 - If a summary is spoken when the run ends.
-- If LEDs and steps in time beep.
 - If the first signal is played as sound when the run ends.
 
 # What does not work yet

@@ -30,9 +30,11 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 
 static const QString HoleSetting = "breadboardGrid/holeSpeech";
-static const QString DuringRunSetting = "breadboardGrid/speakDuringRun";
+static const QString ChangeSetting = "breadboardGrid/changeOutput";
 static const QString SummarySetting = "breadboardGrid/speakRunSummary";
-static const QString BeepsSetting = "breadboardGrid/ledTones";
+// from before there was one setting for both
+static const QString OldWordsSetting = "breadboardGrid/speakDuringRun";
+static const QString OldTonesSetting = "breadboardGrid/ledTones";
 static const QString PlaySetting = "breadboardGrid/playFinishedRun";
 
 SpeechSettings::HoleSpeech SpeechSettings::holeSpeech()
@@ -40,9 +42,15 @@ SpeechSettings::HoleSpeech SpeechSettings::holeSpeech()
 	return HoleSpeech(std::clamp(QSettings().value(HoleSetting, int(HoleAndStrip)).toInt(), int(HoleOnly), int(Everything)));
 }
 
-bool SpeechSettings::speaksDuringRun() { return QSettings().value(DuringRunSetting, true).toBool(); }
+SpeechSettings::ChangeOutput SpeechSettings::changeOutput()
+{
+	const QSettings settings;
+	const bool tones = settings.value(OldTonesSetting, true).toBool(), words = settings.value(OldWordsSetting, true).toBool();
+	const ChangeOutput old = !tones ? WordsOnly : words ? TonesAndWords : TonesOnly;
+	return ChangeOutput(std::clamp(settings.value(ChangeSetting, int(old)).toInt(), int(TonesAndWords), int(TonesOnly)));
+}
+
 bool SpeechSettings::speaksSummary() { return QSettings().value(SummarySetting, true).toBool(); }
-bool SpeechSettings::beeps() { return QSettings().value(BeepsSetting, true).toBool(); }
 bool SpeechSettings::playsFinishedRun() { return QSettings().value(PlaySetting, false).toBool(); }
 
 SpeechSettings::SpeechSettings(QWidget * parent) : QDialog(parent)
@@ -59,15 +67,23 @@ SpeechSettings::SpeechSettings(QWidget * parent) : QDialog(parent)
 	label->setBuddy(m_hole);
 	layout->addWidget(m_hole);
 
+	auto * changesLabel = new QLabel(tr("When a part &turns on or off in the simulator, use:"), this);
+	layout->addWidget(changesLabel);
+	m_changes = new QComboBox(this);
+	m_changes->addItem(tr("Tones and words"));
+	m_changes->addItem(tr("Words only, such as LED3 on"));
+	m_changes->addItem(tr("Tones only"));
+	m_changes->setCurrentIndex(int(changeOutput()));
+	changesLabel->setBuddy(m_changes);
+	layout->addWidget(m_changes);
+
 	auto add = [this, layout](const QString & text, bool on) {
 		auto * box = new QCheckBox(text, this);
 		box->setChecked(on);
 		layout->addWidget(box);
 		return box;
 	};
-	m_duringRun = add(tr("&Say changes while a run over time plays"), speaksDuringRun());
 	m_summary = add(tr("Say a s&ummary when a run over time ends"), speaksSummary());
-	m_beeps = add(tr("&Beep for LEDs and for steps in time"), beeps());
 	m_playRun = add(tr("&Play the first signal as sound when a run over time ends"), playsFinishedRun());
 
 	auto * buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -81,9 +97,8 @@ void SpeechSettings::accept()
 {
 	QSettings settings;
 	settings.setValue(HoleSetting, m_hole->currentIndex());
-	settings.setValue(DuringRunSetting, m_duringRun->isChecked());
+	settings.setValue(ChangeSetting, m_changes->currentIndex());
 	settings.setValue(SummarySetting, m_summary->isChecked());
-	settings.setValue(BeepsSetting, m_beeps->isChecked());
 	settings.setValue(PlaySetting, m_playRun->isChecked());
 	QDialog::accept();
 }

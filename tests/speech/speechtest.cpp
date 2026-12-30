@@ -24,13 +24,18 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "accessibility/announce.h"
 #include "accessibility/insidedialog.h"
+#include "accessibility/simulatorreader.h"
+#include "accessibility/speechsettings.h"
+#include "accessibility/tone.h"
 #include "fapplication.h"
 #include "mainwindow/mainwindow.h"
 
 #include <QAccessible>
+#include <QAction>
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
+#include <QRegularExpression>
 #include <QListWidget>
 #include <QSettings>
 #include <QStandardPaths>
@@ -55,12 +60,15 @@ static constexpr int Settle = 250;			// ms after a key
 static constexpr int SearchTime = 900;		// ms for the part search
 static constexpr int StartTime = 1500;
 static constexpr int MostTabs = 40;
+static constexpr int PlayTime = 4000;		// ms of a run over time to listen to
 
 static const QString RecentName = "example.fzz";
 
 static QTextStream out(stdout);
 static QStringList readings;
 static int failures = 0;
+static bool onlySimulator = false;
+static std::vector<Accessibility::Beeps> beeps;		// kept, not played
 static QTabWidget * tabs = nullptr;
 
 static QAccessibleInterface * focused(QAccessibleInterface * item)
@@ -592,6 +600,164 @@ static void testVisual()
 	}
 }
 
+/** Qt tells nothing until a screen reader has asked about a window, so ask. */
+static void startReading()
+{
+#ifdef Q_OS_WIN
+	static constexpr LPARAM RootObject = -25;		// UiaRootObjectId
+	SendMessageW(HWND(tabs->window()->winId()), WM_GETOBJECT, 0, RootObject);
+#endif
+}
+
+enum Output { Both, Words, Tones };		// as in the settings
+
+static void use(Output output)
+{
+	QSettings().setValue("breadboardGrid/changeOutput", int(output));
+	readings.clear();
+	beeps.clear();
+}
+
+/** Opens it as the menu of examples does, in a window of its own. */
+static bool openExample(const QString & name)
+{
+	QWidget * before = tabs->window();
+	QAction action;
+	action.setData(QCoreApplication::applicationDirPath() + "/../sketches/core/Simulator/EN/" + name);
+	QObject::connect(&action, SIGNAL(triggered()), before, SLOT(openRecentOrExampleFile()));
+	action.trigger();
+	QTest::qWait(StartTime);
+	QTabWidget * opened = nullptr;
+	Q_FOREACH (QWidget * window, QApplication::topLevelWidgets()) {
+		if (window != before && window->isVisible() && window->windowTitle().contains(name.section('/', -1).section('.', 0, 0))) opened = window->findChild<QTabWidget *>("sketch_tabs");
+	}
+	if (opened == nullptr) return false;
+	tabs = opened;
+	tabs->window()->activateWindow();
+	QTest::qWait(Settle);
+	startReading();
+	if (tabs->currentIndex() == 1) press(Qt::Key_Tab, Qt::ControlModifier);		// so that it is entered
+	for (int i = 0; i < tabs->count() && tabs->currentIndex() != 1; i++) press(Qt::Key_Tab, Qt::ControlModifier);
+	return tabs->currentIndex() == 1;
+}
+
+/** What is said and beeped while a run plays, after the message that it starts. */
+static QStringList listenToRun(Output output)
+{
+	use(output);
+	press(Qt::Key_X, Qt::ShiftModifier);
+	for (int i = 0; i < 40 && !readings.join(' ').contains("Running over time"); i++) QTest::qWait(Settle);
+	check(readings.join(' ').contains("Running over time"), "a run over time starts", readings.join(" / "));
+	readings.clear();
+	beeps.clear();
+	QTest::qWait(PlayTime);
+	return readings;
+}
+
+static void testWording()
+{
+	using Change = SimulatorReader::Change;
+	QList<Change> changes { { 1, Change::Cause, "S1 is pressed" } };
+	for (int i = 1; i <= 10; i++) changes << Change { 10 + i, Change::On, "LED" + QString::number(i) } << Change { 30 + i, i == 4 ? Change::Off : Change::On, "M" + QString::number(i) };
+	changes << Change { 50, Change::Warning, "Warning: R1 would overheat" };
+	const QString text = SimulatorReader::inWords(changes);
+	check(text.startsWith("Warning: R1 would overheat. S1 is pressed. LED1, M1, LED2,") && text.endsWith("LED10 and M10 on. M4 off."), "20 parts are said as one list", text);
+	check(SimulatorReader::inWords({ { 1, Change::On, "LED3" } }) == "LED3 on.", "one part is short", SimulatorReader::inWords({ { 1, Change::On, "LED3" } }));
+	check(SimulatorReader::inWords({}).isEmpty(), "nothing is said for no change");
+}
+
+static void testFlasher()
+{
+	const bool flasher = openExample("trans/flipflop_led_flashing_circuit.fzz");
+	check(flasher, "the flasher opens");
+	if (!flasher) return;
+	static const QRegularExpression brief("^message: (Warning: [^.]+\\. ?)*(LED[12]( and LED[12])? (on|off)\\. ?)*(\\d+ left out\\.)?$");
+	const auto isBrief = [](const QStringList & all) {
+		return !all.isEmpty() && std::all_of(all.begin(), all.end(), [](const QString & text) { return brief.match(text).hasMatch(); });
+	};
+
+	QStringList said = listenToRun(Words);
+	check(isBrief(said) && said.join(' ').contains(QRegularExpression("LED[12] (on|off)")), "words: LEDs are named, and nothing more", said.join(" / "));
+	check(said.join(' ').count("Warning: C1") <= 1 && !said.join(' ').contains("no longer"), "a warning is said once in a run", said.join(" / "));
+	check(beeps.empty(), "words: no beeps", QString::number(beeps.size()));
+	press(Qt::Key_J);
+	check(readings.count() == 1 && (readings.first().contains(" on.") || readings.first().contains(" off.")), "words: J says what happens", readings.join(" / "));
+	press(Qt::Key_X);
+
+	said = listenToRun(Tones);
+	check(!said.join(' ').contains("LED"), "tones: LEDs are not named", said.join(" / "));
+	check(!beeps.empty() && std::all_of(beeps.begin(), beeps.end(), [](const Accessibility::Beeps & b) { return b.count == 1; }), "tones: LEDs beep once");
+	beeps.clear();
+	press(Qt::Key_J);
+	check(readings.count() == 1 && !beeps.empty() && !readings.first().contains(" on."), "tones: J beeps, and gives the time", readings.join(" / "));
+	press(Qt::Key_X);
+
+	said = listenToRun(Both);
+	check(isBrief(said) && !beeps.empty(), "both: LEDs are named and beep", said.join(" / "));
+	press(Qt::Key_X);
+}
+
+static void placeMotor(const QString & first, const QString & second)
+{
+	pressAndThen(Qt::Key_P, Qt::NoModifier, []() {
+		QTest::keyClicks(QApplication::focusWidget(), "dc motor");
+		QTest::qWait(SearchTime);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+	});
+	press(Qt::Key_B);
+	goTo(first);
+	press(Qt::Key_Return);
+	goTo(second);
+	press(Qt::Key_Return);
+	if (readings.join(' ').contains("Warning")) press(Qt::Key_Return);
+	check(readings.join(' ').contains("Placed"), "a motor is placed", readings.join(" / "));
+}
+
+static void testMotors()
+{
+	// pulses of 5 volts, between rail X and rail W
+	const bool pulses = openExample("trans/oscilloscope_pulse_test.fzz");
+	check(pulses, "the pulses open");
+	if (!pulses) return;
+	placeMotor("X57", "W57");
+	placeMotor("X58", "W58");
+	QStringList said = listenToRun(Words);
+	const QString all = said.join(" / ");
+	check(all.contains(QRegularExpression("M[12] and M[12] (on|off)")), "words: motors that start together are said together", all);
+	check(all.contains(" left out."), "words: it says that changes were too fast to say", all);
+	check(said.count() <= PlayTime / 1000 + 1, "words: the speech does not pile up", all);
+	check(beeps.empty(), "words: motors do not beep");
+	press(Qt::Key_X);
+
+	said = listenToRun(Tones);
+	check(!said.join(' ').contains(QRegularExpression("M[12]")), "tones: motors are not named", said.join(" / "));
+	check(!beeps.empty() && beeps.front().count == 2, "tones: motors beep twice");
+	press(Qt::Key_X);
+
+	// the first step after the start: J and the summary follow motors too
+	listenToRun(Words);
+	QStringList switches;
+	for (int i = 0; i < 4; i++) {
+		press(Qt::Key_J, Qt::ShiftModifier);
+		switches << readings;
+	}
+	check(switches.join(' ').contains(QRegularExpression("M1 and M2 (on|off)")), "J follows motors", switches.join(" / "));
+	press(Qt::Key_X);
+}
+
+static void testSettings()
+{
+	QSettings settings;
+	const auto from = [&settings](bool tones, bool words) {
+		settings.remove("breadboardGrid/changeOutput");
+		settings.setValue("breadboardGrid/ledTones", tones);
+		settings.setValue("breadboardGrid/speakDuringRun", words);
+		return int(SpeechSettings::changeOutput());
+	};
+	check(from(true, true) == Both && from(false, true) == Words && from(true, false) == Tones, "earlier choices are kept");
+}
+
 [[noreturn]] static void finish(int code)
 {
 	out << (code == 0 ? "PASSED\n" : QString("%1 FAILED\n").arg(failures));
@@ -602,15 +768,6 @@ static void testVisual()
 	TerminateProcess(GetCurrentProcess(), UINT(code));
 #endif
 	_exit(code);
-}
-
-/** Qt tells nothing until a screen reader has asked about a window, so ask. */
-static void startReading()
-{
-#ifdef Q_OS_WIN
-	static constexpr LPARAM RootObject = -25;		// UiaRootObjectId
-	SendMessageW(HWND(tabs->window()->winId()), WM_GETOBJECT, 0, RootObject);
-#endif
 }
 
 static void run()
@@ -627,6 +784,14 @@ static void run()
 	QAccessible::installUpdateHandler(listen);
 	for (int i = 0; i < tabs->count() && tabs->currentIndex() != 1; i++) press(Qt::Key_Tab, Qt::ControlModifier);
 
+	if (onlySimulator) {
+		Accessibility::recordBeeps(&beeps);
+		testWording();
+		testSettings();
+		testFlasher();
+		testMotors();
+		finish(failures == 0 ? 0 : 1);
+	}
 	if (!Accessibility::screenReaderRunning()) {
 		testVisual();
 		finish(failures == 0 ? 0 : 1);
@@ -671,16 +836,17 @@ static HANDLE startHidden(const QString & program, const QString & mode, HDESK &
 	return process.hProcess;
 }
 
-/** Both at the same time: with a screen reader, and without. */
+/** All at the same time: with a screen reader, without, and the simulator. */
 static int runHidden(const QString & program)
 {
 	static constexpr DWORD Longest = 90000;
-	const QStringList modes { "--here", "--visual" };
-	HDESK desktops[2] {};
-	HANDLE runs[2] {};
-	for (int i = 0; i < 2; i++) runs[i] = startHidden(program, modes.at(i), desktops[i]);
+	const QStringList modes { "--here", "--visual", "--simulator" };
+	static constexpr int Runs = 3;
+	HDESK desktops[Runs] {};
+	HANDLE runs[Runs] {};
+	for (int i = 0; i < Runs; i++) runs[i] = startHidden(program, modes.at(i), desktops[i]);
 	int result = 0;
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < Runs; i++) {
 		DWORD code = 2;
 		if (runs[i] == nullptr) out << "FAILED  could not start " << modes.at(i) << "\n";
 		else if (WaitForSingleObject(runs[i], Longest) == WAIT_TIMEOUT) {
@@ -701,7 +867,8 @@ int main(int argc, char ** argv)
 	bool screenReader = true;
 #ifdef Q_OS_WIN
 	const bool visual = argc > 1 && qstrcmp(argv[1], "--visual") == 0;
-	if (!visual && (argc < 2 || qstrcmp(argv[1], "--here") != 0)) {
+	onlySimulator = argc > 1 && qstrcmp(argv[1], "--simulator") == 0;
+	if (!visual && !onlySimulator && (argc < 2 || qstrcmp(argv[1], "--here") != 0)) {
 		wchar_t path[MAX_PATH];
 		GetModuleFileNameW(nullptr, path, MAX_PATH);
 		return runHidden(QString::fromWCharArray(path));

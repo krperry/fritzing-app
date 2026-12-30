@@ -99,18 +99,68 @@ bool SimulatorReader::isLed(ItemBase * part)
 	return part->family().contains("led", Qt::CaseInsensitive) && !part->family().contains("oled", Qt::CaseInsensitive);
 }
 
-QList<long> SimulatorReader::allLights() const
+bool SimulatorReader::isMotor(ItemBase * part)
 {
-	QList<ItemBase *> leds;
-	if (m_sketch != nullptr) Q_FOREACH (ItemBase * part, CircuitText::parts(m_sketch)) if (isLed(part)) leds << part;
+	return part->family().contains("dc motor", Qt::CaseInsensitive);
+}
+
+bool SimulatorReader::hasLights() const
+{
+	if (m_sketch == nullptr) return false;
+	const auto parts = CircuitText::parts(m_sketch);
+	return std::any_of(parts.begin(), parts.end(), isLed);
+}
+
+QList<SimulatorReader::Tone> SimulatorReader::tones() const
+{
+	QList<Tone> result;
+	if (m_sketch == nullptr) return result;
+	QList<ItemBase *> kinds[3];
+	Q_FOREACH (ItemBase * part, CircuitText::parts(m_sketch)) {
+		// in the same order as stateOf looks at them
+		if (isBuzzer(part)) kinds[2] << part;
+		else if (isLed(part)) kinds[0] << part;
+		else if (isMotor(part)) kinds[1] << part;
+	}
 	QCollator order;
 	order.setNumericMode(true);
-	std::stable_sort(leds.begin(), leds.end(), [&order](ItemBase * a, ItemBase * b) {
-		return order.compare(BreadboardGridModel::partName(a), BreadboardGridModel::partName(b)) < 0;
-	});
-	QList<long> result;
-	for (ItemBase * led : leds) result << led->id();
+	for (int kind = 0; kind < 3; kind++) {
+		QList<ItemBase *> & parts = kinds[kind];
+		std::stable_sort(parts.begin(), parts.end(), [&order](ItemBase * a, ItemBase * b) {
+			return order.compare(BreadboardGridModel::partName(a), BreadboardGridModel::partName(b)) < 0;
+		});
+		for (int i = 0; i < parts.count(); i++) result << Tone { long(parts.at(i)->id()), i, int(parts.count()), kind + 1 };
+	}
 	return result;
+}
+
+static QString listed(const QStringList & names)
+{
+	if (names.count() < 2) return names.join(QString());
+	return SimulatorReader::tr("%1 and %2", "the end of a list of parts").arg(names.mid(0, names.count() - 1).join(", "), names.last());
+}
+
+QString SimulatorReader::onText(const QStringList & names) { return tr("%1 on", "one or more parts").arg(listed(names)); }
+QString SimulatorReader::offText(const QStringList & names) { return tr("%1 off", "one or more parts").arg(listed(names)); }
+
+QString SimulatorReader::inWords(const QList<Change> & changes)
+{
+	QStringList warnings, causes, on, off, others;
+	for (const Change & change : changes) {
+		switch (change.kind) {
+		case Change::Warning: warnings << change.text; break;
+		case Change::Cause: causes << change.text; break;		// before the effects
+		case Change::On: on << change.text; break;
+		case Change::Off: off << change.text; break;
+		case Change::Recovered:
+		case Change::Other: others << change.text; break;
+		}
+	}
+	QStringList result = warnings + causes;
+	if (!on.isEmpty()) result << onText(on);
+	if (!off.isEmpty()) result << offText(off);
+	result += others;
+	return result.isEmpty() ? QString() : result.join(". ") + ".";
 }
 
 double SimulatorReader::lightCurrent(long id, bool goingOn) const
@@ -179,6 +229,9 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 		// Fritzing cannot simulate this, but the voltage across it is known
 		// when it is beside parts that it can.
 		if (!voltageAcross(part, across)) return state;
+		state.turnsOn = true;
+		state.isOn = across >= BuzzerVolts;
+		state.isPlain = across > -BuzzerVolts;
 		if (across >= BuzzerVolts) set(tr("%1 would buzz").arg(name), volts(across));
 		else if (across <= -BuzzerVolts) set(tr("%1 has its plus and minus the wrong way round, so many buzzers would stay silent").arg(name));
 		else set(tr("%1 is silent").arg(name));
@@ -192,16 +245,20 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 
 	if (isLed(part)) {
 		if (!hasCurrent) return state;
-		state.isLight = true;
+		state.isLight = state.turnsOn = true;
 		state.isDim = result.current < Dim;
 		if (result.overloaded) {
-			state.isLit = true;
+			state.isOn = true;
 			set(tr("Warning: %1 has too much current and would burn out").arg(name), current);
 			return state;
 		}
-		state.isLit = result.current > Lit;
-		if (state.isLit) set(state.isDim ? tr("%1 is on, but very dim").arg(name) : tr("%1 is on").arg(name), current);
-		else if (voltageAcross(part, across) && across < Backwards) set(tr("%1 is off, because it is the wrong way round").arg(name));
+		state.isOn = result.current > Lit;
+		state.isPlain = !state.isDim || !state.isOn;
+		if (state.isOn) set(state.isDim ? tr("%1 is on, but very dim").arg(name) : tr("%1 is on").arg(name), current);
+		else if (voltageAcross(part, across) && across < Backwards) {
+			state.isPlain = false;
+			set(tr("%1 is off, because it is the wrong way round").arg(name));
+		}
 		else set(tr("%1 is off").arg(name));
 		return state;
 	}
@@ -223,7 +280,10 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 		}
 		return state;
 	}
-	if (family.contains("dc motor")) {
+	if (isMotor(part)) {
+		state.turnsOn = true;
+		state.isOn = result.overloaded || result.turning != 0;
+		state.isPlain = !result.overloaded;
 		if (result.overloaded) set(tr("Warning: %1 has too much voltage").arg(name));
 		else if (result.turning == 0) set(tr("%1 is stopped").arg(name));
 		else set(result.turning > 0 ? tr("%1 is turning clockwise").arg(name) : tr("%1 is turning counterclockwise").arg(name));
@@ -243,29 +303,39 @@ SimulatorReader::State SimulatorReader::stateOf(ItemBase * part) const
 	return state;
 }
 
-QStringList SimulatorReader::changes(Lights & lights)
+QList<SimulatorReader::Change> SimulatorReader::changes(Active & active)
 {
-	lights = Lights();
-	QStringList warnings, result;
+	active = Active();
+	QList<Change> result;
 	if (m_sketch == nullptr || m_simulator == nullptr) return result;
+	const bool timed = m_simulator->isTimed();
+	const auto isOn = [timed](const State & s) { return s.isOn && !(s.isLight && s.isDim && timed); };
 	QHash<long, State> states;
 	Q_FOREACH (ItemBase * part, CircuitText::parts(m_sketch)) {
+		const long id = long(part->id());
 		const State state = stateOf(part);
-		const State before = m_states.value(part->id());
-		states.insert(part->id(), state);
-		const auto shines = [this](const State & s) { return s.isLit && !(s.isDim && m_simulator->isTimed()); };
-		if (shines(state)) lights.lit << part->id();
-		if (shines(state) != shines(before)) (shines(state) ? lights.wentOn : lights.wentOff) << part->id();
-		else if (shines(state) && state.text != before.text) lights.brightnessChanged << part->id();
+		const State before = m_states.value(id);
+		states.insert(id, state);
+		const bool on = isOn(state), wasOn = isOn(before);
+		if (on) active.on << id;
+		if (on != wasOn) (on ? active.wentOn : active.wentOff) << id;
+		else if (on && state.isLight && state.text != before.text) active.brightnessChanged << id;
+
 		// over time the numbers never stop changing
-		const bool same = m_simulator->isTimed() ? state.kind == before.kind : state.text == before.text;
-		if (same) continue;
-		if (state.isSwitch) result.prepend(state.text);		// the cause before the effects
-		else if (!state.text.isEmpty()) (state.text.startsWith(tr("Warning")) ? warnings : result) << state.text;
-		else result << tr("%1 is no longer overloaded").arg(BreadboardGridModel::partName(part));
+		const bool same = timed ? state.kind == before.kind : state.text == before.text;
+		if (same && on == wasOn) continue;
+		const QString name = BreadboardGridModel::partName(part);
+		const bool warns = state.text.startsWith(tr("Warning"));
+		if (warns) result << Change { id, Change::Warning, state.text };
+		else if (state.isSwitch) result << Change { id, Change::Cause, state.text };
+		// a fading LED goes through more than on and off, which is too much to say as it plays
+		else if (state.turnsOn && on != wasOn && (state.isPlain || (timed && state.isLight))) result << Change { id, on ? Change::On : Change::Off, name };
+		else if (timed && state.isLight && !on && !wasOn) continue;
+		else if (!state.text.isEmpty()) result << Change { id, Change::Other, state.text };
+		else if (!before.text.isEmpty()) result << Change { id, Change::Recovered, tr("%1 is no longer overloaded").arg(name) };
 	}
 	m_states = states;
-	return warnings + result;
+	return result;
 }
 
 QString SimulatorReader::summary(const QStringList & more) const
