@@ -37,6 +37,10 @@ the documentation can be updated. Add to it whenever something changes.
   Report. It describes the circuit board in words: parts that are not on the
   board, connections without copper, outlines that overlap, the size of the
   board, and where each part is. It changes nothing in the sketch.
+- **Pick and place file:** three mistakes are fixed. Parts turned 90 or 270
+  degrees were half a turn off, many through-hole parts were marked SMT, and
+  some surface mount parts were missing. Anyone who corrects the angles by
+  hand now needs to stop.
 - **Part menu** has Make a Part. It is a form that makes a simple new part
   from its measurements, without drawing. The part goes into My Parts. The
   Parts Editor has not changed.
